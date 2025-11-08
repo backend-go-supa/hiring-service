@@ -1,3 +1,4 @@
+// Package clients provides external service client implementations.
 package clients
 
 import (
@@ -27,8 +28,9 @@ func NewExampleClient(baseURL string, logger *slog.Logger) ExampleClient {
 	}
 }
 
-// DoSomething is an example method for making external calls
-func (c *exampleClient) DoSomething(ctx context.Context, input string) (string, error) {
+// DoSomething is an example method that performs an operation
+// This is a placeholder implementation
+func (c *exampleClient) DoSomething(_ context.Context, input string) (string, error) {
 	c.logger.Info("example client call",
 		slog.String("url", c.baseURL),
 		slog.String("input", input),

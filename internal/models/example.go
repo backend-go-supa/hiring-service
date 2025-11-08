@@ -1,3 +1,4 @@
+// Package models contains data structures and domain models for the application.
 package models
 
 import "time"

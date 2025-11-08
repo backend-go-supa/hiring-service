@@ -1,3 +1,4 @@
+// Package app contains the gRPC server implementation and business logic.
 package app
 
 import (
@@ -56,7 +57,7 @@ func (s *Server) GetUser(ctx context.Context, req *gen.GetUserRequest) (*gen.Get
 }
 
 // ListUsers retrieves a list of users
-func (s *Server) ListUsers(ctx context.Context, req *gen.ListUsersRequest) (*gen.ListUsersResponse, error) {
+func (s *Server) ListUsers(_ context.Context, req *gen.ListUsersRequest) (*gen.ListUsersResponse, error) {
 	s.Logger.Info(
 		"listing users",
 		"page_size", req.GetPageSize(),
@@ -80,12 +81,12 @@ func (s *Server) ListUsers(ctx context.Context, req *gen.ListUsersRequest) (*gen
 
 	return &gen.ListUsersResponse{
 		Users:      users,
-		TotalCount: int32(len(users)),
+		TotalCount: int32(len(users)), //nolint:gosec // len(users) is small, safe conversion
 	}, nil
 }
 
 // UpdateUser updates an existing user
-func (s *Server) UpdateUser(ctx context.Context, req *gen.UpdateUserRequest) (*gen.UpdateUserResponse, error) {
+func (s *Server) UpdateUser(_ context.Context, req *gen.UpdateUserRequest) (*gen.UpdateUserResponse, error) {
 	s.Logger.Info(
 		"updating user",
 		"id", req.GetId(),
@@ -107,7 +108,7 @@ func (s *Server) UpdateUser(ctx context.Context, req *gen.UpdateUserRequest) (*g
 }
 
 // DeleteUser deletes a user by ID
-func (s *Server) DeleteUser(ctx context.Context, req *gen.DeleteUserRequest) (*gen.DeleteUserResponse, error) {
+func (s *Server) DeleteUser(_ context.Context, req *gen.DeleteUserRequest) (*gen.DeleteUserResponse, error) {
 	s.Logger.Info("deleting user", "id", req.GetId())
 
 	// TODO: Implement actual user deletion logic

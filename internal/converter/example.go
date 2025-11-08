@@ -1,3 +1,4 @@
+// Package converter provides data transformation functions between different representations.
 package converter
 
 import (

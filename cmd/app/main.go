@@ -1,3 +1,4 @@
+// Package main is the entry point for the gRPC server application.
 package main
 
 import (
@@ -56,11 +57,19 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("failed to initialize telemetry: %w", err)
 	}
-	defer tel.Shutdown(ctx)
+	defer func() {
+		if err := tel.Shutdown(ctx); err != nil {
+			appLogger.Error("failed to shutdown telemetry", "error", err)
+		}
+	}()
 
 	// Initialize application server with all dependencies
 	appServer := app.NewServer(cfg, appLogger.Logger, tel)
-	defer appServer.Close()
+	defer func() {
+		if err := appServer.Close(); err != nil {
+			appLogger.Error("failed to close server", "error", err)
+		}
+	}()
 
 	// Create gRPC server with interceptors
 	interceptors := []grpc.UnaryServerInterceptor{
