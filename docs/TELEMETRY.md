@@ -59,11 +59,17 @@ OpenTelemetry provides comprehensive observability for your gRPC microservices:
 Environment variables in `.env`:
 
 ```env
-TELEMETRY_ENABLED=true                        # Enable/disable telemetry
+# Separate flags for traces and metrics
+TELEMETRY_TRACES_ENABLED=false                # Distributed tracing (requires endpoint)
+TELEMETRY_METRICS_ENABLED=true                # Custom metrics (no dependencies)
 TELEMETRY_SERVICE_NAME=go-template            # Service name in traces
 TELEMETRY_SERVICE_VERSION=1.0.0               # Service version
-OTEL_EXPORTER_OTLP_ENDPOINT=localhost:4317    # OTLP endpoint
+TELEMETRY_ENDPOINT=localhost:4317             # OTLP endpoint
 ```
+
+**Why separate flags?**
+- **Traces**: Require external OTLP endpoint (Jaeger, Tempo). Disabled by default in dev.
+- **Metrics**: Run in-memory, no external dependencies. Safe to enable always.
 
 ### 3. Integration Points
 
@@ -200,8 +206,8 @@ func someFunction(ctx context.Context, tel *telemetry.Telemetry) {
 
 ### No traces appearing in Jaeger
 
-1. Check telemetry is enabled: `TELEMETRY_ENABLED=true`
-2. Verify OTLP endpoint is correct: `OTEL_EXPORTER_OTLP_ENDPOINT=localhost:4317`
+1. Check traces are enabled: `TELEMETRY_TRACES_ENABLED=true`
+2. Verify OTLP endpoint is correct: `TELEMETRY_ENDPOINT=localhost:4317`
 3. Check Jaeger is running: `docker ps`
 4. View logs for errors: `make otel-logs`
 

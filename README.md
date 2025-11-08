@@ -211,24 +211,64 @@ See proto files for complete message definitions.
 
 ## ⚙️ Configuration
 
-Configuration is managed through environment variables. See `.env.example` for all available options.
+Configuration is managed through **environment-specific `.env` files**:
 
-Key configuration areas:
+### Environment Files (Priority Order)
+
+1. **`.env`** - Base defaults (committed to git)
+2. **`.env.local`** - Local developer overrides (gitignored)
+3. **`.env.{environment}`** - Environment-specific settings (committed to git)
+
+Available environments:
+- `.env.development` - Local development settings
+- `.env.production` - Production settings
+
+### How It Works
+
+Set `APP_ENV` to control which environment file is loaded:
+
+```bash
+# Development (default)
+APP_ENV=development go run cmd/app/main.go
+
+# Production
+APP_ENV=production go run cmd/app/main.go
+
+# Or via .env.local
+echo "APP_ENV=production" > .env.local
+go run cmd/app/main.go
+```
+
+**Load order** (last loaded wins):
+1. `.env` → `.env.local` → `.env.development`
+
+### Configuration Areas
 
 - **Application**: Name, environment, port (default: 50051 for gRPC), shutdown timeout
 - **Logging**: Level (debug/info/warn/error), format (json/text)
 - **Telemetry**: OpenTelemetry for distributed tracing and APM
 
+**Pro tip**: Use `.env.local` (gitignored) for developer-specific settings like custom ports or local database URLs.
+
 ### OpenTelemetry (OTEL) Configuration
 
-The template includes built-in support for OpenTelemetry distributed tracing:
+The template includes built-in support for OpenTelemetry distributed tracing and metrics:
 
 ```env
-TELEMETRY_ENABLED=true
+# Traces require external endpoint (Jaeger, etc.)
+TELEMETRY_TRACES_ENABLED=false
+
+# Metrics are in-memory, always safe to enable
+TELEMETRY_METRICS_ENABLED=true
+
 TELEMETRY_SERVICE_NAME=go-template
 TELEMETRY_SERVICE_VERSION=1.0.0
-OTEL_EXPORTER_OTLP_ENDPOINT=localhost:4317
+TELEMETRY_ENDPOINT=localhost:4317
 ```
+
+**Note**: 
+- **Traces** are **disabled by default** in development (requires Jaeger/OTLP endpoint)
+- **Metrics** are **enabled by default** (no external dependencies, safe to use always)
 
 #### Running with Jaeger Locally
 
@@ -243,10 +283,15 @@ OTEL_EXPORTER_OTLP_ENDPOINT=localhost:4317
    - OTLP gRPC receiver at localhost:4317
    - OTLP HTTP receiver at localhost:4318
 
-2. **Run your application:**
+2. **Enable traces and run your application:**
 
    ```bash
+   # Option 1: Set in .env.local (recommended)
+   echo "TELEMETRY_TRACES_ENABLED=true" >> .env.local
    make run
+   
+   # Option 2: Set via environment variable
+   TELEMETRY_TRACES_ENABLED=true make run
    ```
 
 3. **View traces in Jaeger UI:**

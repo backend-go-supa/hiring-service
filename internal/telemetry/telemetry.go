@@ -23,7 +23,8 @@ type Config struct {
 	ServiceName    string
 	ServiceVersion string
 	Environment    string
-	Enabled        bool
+	TracesEnabled  bool
+	MetricsEnabled bool
 	Endpoint       string
 	BatchSize      int
 	ExportInterval time.Duration
@@ -40,8 +41,9 @@ type Telemetry struct {
 // New creates a new telemetry instance with OpenTelemetry
 // Exports traces and metrics to a single endpoint (e.g., Jaeger, OTEL Collector)
 func New(ctx context.Context, cfg Config, logger *slog.Logger) (*Telemetry, error) {
-	if !cfg.Enabled {
-		logger.Info("telemetry disabled")
+	// If both traces and metrics are disabled, return minimal telemetry
+	if !cfg.TracesEnabled && !cfg.MetricsEnabled {
+		logger.Info("telemetry disabled (traces and metrics)")
 		return &Telemetry{
 			logger:  logger,
 			metrics: NewMetrics(nil),
@@ -60,74 +62,91 @@ func New(ctx context.Context, cfg Config, logger *slog.Logger) (*Telemetry, erro
 		return nil, fmt.Errorf("failed to create resource: %w", err)
 	}
 
-	// Create OTLP trace exporter (simple gRPC export to endpoint)
-	traceExporter, err := otlptracegrpc.New(
-		ctx,
-		otlptracegrpc.WithEndpoint(cfg.Endpoint),
-		otlptracegrpc.WithInsecure(), // Use WithTLSCredentials in production
-	)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create trace exporter: %w", err)
+	var tracerProvider *sdktrace.TracerProvider
+	var meterProvider *sdkmetric.MeterProvider
+	var metrics *Metrics
+
+	// Initialize traces if enabled
+	if cfg.TracesEnabled {
+		// Create OTLP trace exporter (simple gRPC export to endpoint)
+		traceExporter, err := otlptracegrpc.New(
+			ctx,
+			otlptracegrpc.WithEndpoint(cfg.Endpoint),
+			otlptracegrpc.WithInsecure(), // Use WithTLSCredentials in production
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to create trace exporter: %w", err)
+		}
+
+		// Create tracer provider with batch processor
+		batchOptions := []sdktrace.BatchSpanProcessorOption{}
+		if cfg.BatchSize > 0 {
+			batchOptions = append(batchOptions, sdktrace.WithMaxExportBatchSize(cfg.BatchSize))
+		}
+		if cfg.ExportInterval > 0 {
+			batchOptions = append(batchOptions, sdktrace.WithBatchTimeout(cfg.ExportInterval))
+		}
+
+		tracerProvider = sdktrace.NewTracerProvider(
+			sdktrace.WithBatcher(traceExporter, batchOptions...),
+			sdktrace.WithResource(res),
+			sdktrace.WithSampler(sdktrace.AlwaysSample()),
+		)
+
+		// Set global tracer provider
+		otel.SetTracerProvider(tracerProvider)
+
+		// Set global propagator for context propagation (W3C Trace Context)
+		otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(
+			propagation.TraceContext{},
+			propagation.Baggage{},
+		))
+
+		logger.Info("traces enabled", "endpoint", cfg.Endpoint)
 	}
 
-	// Create tracer provider with batch processor
-	batchOptions := []sdktrace.BatchSpanProcessorOption{}
-	if cfg.BatchSize > 0 {
-		batchOptions = append(batchOptions, sdktrace.WithMaxExportBatchSize(cfg.BatchSize))
+	// Initialize metrics if enabled
+	if cfg.MetricsEnabled {
+		// Create OTLP metric exporter (simple gRPC export to endpoint)
+		metricExporter, err := otlpmetricgrpc.New(
+			ctx,
+			otlpmetricgrpc.WithEndpoint(cfg.Endpoint),
+			otlpmetricgrpc.WithInsecure(), // Use WithTLSCredentials in production
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to create metric exporter: %w", err)
+		}
+
+		// Create meter provider with periodic reader
+		readerOptions := []sdkmetric.PeriodicReaderOption{}
+		if cfg.ExportInterval > 0 {
+			readerOptions = append(readerOptions, sdkmetric.WithInterval(cfg.ExportInterval))
+		}
+
+		meterProvider = sdkmetric.NewMeterProvider(
+			sdkmetric.WithReader(sdkmetric.NewPeriodicReader(metricExporter, readerOptions...)),
+			sdkmetric.WithResource(res),
+		)
+
+		// Set global meter provider
+		otel.SetMeterProvider(meterProvider)
+
+		// Create metrics helper
+		meter := meterProvider.Meter(cfg.ServiceName)
+		metrics = NewMetrics(meter)
+
+		logger.Info("metrics enabled", "endpoint", cfg.Endpoint)
+	} else {
+		// Metrics disabled, use no-op
+		metrics = NewMetrics(nil)
 	}
-	if cfg.ExportInterval > 0 {
-		batchOptions = append(batchOptions, sdktrace.WithBatchTimeout(cfg.ExportInterval))
-	}
-
-	tracerProvider := sdktrace.NewTracerProvider(
-		sdktrace.WithBatcher(traceExporter, batchOptions...),
-		sdktrace.WithResource(res),
-		sdktrace.WithSampler(sdktrace.AlwaysSample()),
-	)
-
-	// Set global tracer provider
-	otel.SetTracerProvider(tracerProvider)
-
-	// Create OTLP metric exporter (simple gRPC export to endpoint)
-	metricExporter, err := otlpmetricgrpc.New(
-		ctx,
-		otlpmetricgrpc.WithEndpoint(cfg.Endpoint),
-		otlpmetricgrpc.WithInsecure(), // Use WithTLSCredentials in production
-	)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create metric exporter: %w", err)
-	}
-
-	// Create meter provider with periodic reader
-	readerOptions := []sdkmetric.PeriodicReaderOption{}
-	if cfg.ExportInterval > 0 {
-		readerOptions = append(readerOptions, sdkmetric.WithInterval(cfg.ExportInterval))
-	}
-
-	meterProvider := sdkmetric.NewMeterProvider(
-		sdkmetric.WithReader(sdkmetric.NewPeriodicReader(metricExporter, readerOptions...)),
-		sdkmetric.WithResource(res),
-	)
-
-	// Set global meter provider
-	otel.SetMeterProvider(meterProvider)
-
-	// Create metrics helper
-	meter := meterProvider.Meter(cfg.ServiceName)
-	metrics := NewMetrics(meter)
-
-	// Set global propagator for context propagation (W3C Trace Context)
-	otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(
-		propagation.TraceContext{},
-		propagation.Baggage{},
-	))
 
 	logger.Info("telemetry initialized",
 		"service", cfg.ServiceName,
 		"version", cfg.ServiceVersion,
+		"traces", cfg.TracesEnabled,
+		"metrics", cfg.MetricsEnabled,
 		"endpoint", cfg.Endpoint,
-		"batch_size", cfg.BatchSize,
-		"export_interval", cfg.ExportInterval,
 	)
 
 	return &Telemetry{

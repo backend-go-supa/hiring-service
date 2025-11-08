@@ -47,7 +47,8 @@ func run() error {
 		ServiceName:    cfg.Telemetry.ServiceName,
 		ServiceVersion: cfg.Telemetry.ServiceVersion,
 		Environment:    cfg.App.Env,
-		Enabled:        cfg.Telemetry.Enabled,
+		TracesEnabled:  cfg.Telemetry.TracesEnabled,
+		MetricsEnabled: cfg.Telemetry.MetricsEnabled,
 		Endpoint:       cfg.Telemetry.Endpoint,
 		BatchSize:      cfg.Telemetry.BatchSize,
 		ExportInterval: cfg.Telemetry.ExportInterval,
@@ -66,8 +67,8 @@ func run() error {
 		appServer.RecoveryInterceptor(),
 	}
 
-	// Add telemetry interceptor if enabled
-	if cfg.Telemetry.Enabled {
+	// Add telemetry interceptor if traces are enabled
+	if cfg.Telemetry.TracesEnabled {
 		interceptors = append(interceptors, telemetry.UnaryServerInterceptor())
 	}
 

@@ -32,7 +32,8 @@ type LogConfig struct {
 
 // TelemetryConfig holds OpenTelemetry configuration
 type TelemetryConfig struct {
-	Enabled        bool
+	TracesEnabled  bool
+	MetricsEnabled bool
 	ServiceName    string
 	ServiceVersion string
 	Endpoint       string
@@ -41,9 +42,23 @@ type TelemetryConfig struct {
 }
 
 // Load loads configuration from environment variables
+// Loads .env files in order: .env.{APP_ENV}, .env.local, .env
 func Load() (*Config, error) {
-	// Load .env file if it exists (ignore error if file doesn't exist)
-	_ = godotenv.Load()
+	// Get environment (check env var first, default to development)
+	env := os.Getenv("APP_ENV")
+	if env == "" {
+		env = "development"
+	}
+
+	// Load .env files in priority order (last loaded wins for conflicts)
+	// 1. .env - base defaults (lowest priority)
+	_ = godotenv.Load(".env")
+
+	// 2. .env.local - local overrides (gitignored, for developer-specific settings)
+	_ = godotenv.Load(".env.local")
+
+	// 3. .env.{environment} - environment-specific (highest priority)
+	_ = godotenv.Load(".env." + env)
 
 	cfg := &Config{
 		App: AppConfig{
@@ -58,7 +73,8 @@ func Load() (*Config, error) {
 			Format: getEnv("LOG_FORMAT", "json"),
 		},
 		Telemetry: TelemetryConfig{
-			Enabled:        getEnvAsBool("TELEMETRY_ENABLED", true),
+			TracesEnabled:  getEnvAsBool("TELEMETRY_TRACES_ENABLED", false),
+			MetricsEnabled: getEnvAsBool("TELEMETRY_METRICS_ENABLED", true),
 			ServiceName:    getEnv("TELEMETRY_SERVICE_NAME", getEnv("APP_NAME", "go-template")),
 			ServiceVersion: getEnv("TELEMETRY_SERVICE_VERSION", "1.0.0"),
 			Endpoint:       getEnv("TELEMETRY_ENDPOINT", "localhost:4317"),
