@@ -49,8 +49,6 @@ A production-ready Go gRPC template with best practices, modern tooling, and Pro
 │   └── go-template/
 │       ├── values-dev.yaml
 │       └── values-prod.yaml
-├── scripts/
-│   └── setup.sh                 # Automated setup script
 ├── .air.toml                    # Hot reload configuration
 ├── .env.example                 # Example environment variables
 ├── .gitignore
@@ -259,9 +257,25 @@ OTEL_EXPORTER_OTLP_ENDPOINT=localhost:4317
 
 - **Automatic trace propagation** - Traces are propagated across gRPC calls using W3C Trace Context
 - **gRPC interceptor** - All gRPC requests are automatically traced with span attributes
-- **OTLP exporter** - Traces sent via OTLP protocol (compatible with Jaeger, Grafana Tempo, etc.)
+- **Custom metrics** - Emit counters, histograms, and gauges with simplified API (see `docs/METRICS.md`)
+- **OTLP exporter** - Traces and metrics sent via OTLP protocol (compatible with Jaeger, Grafana Tempo, etc.)
 - **Configurable sampling** - Adjust sampling rate in `internal/telemetry/telemetry.go`
 - **Resource attributes** - Service name, version, and environment automatically added to traces
+
+**Example metrics** (simplified API from `internal/app/user_handler.go`):
+```go
+if s.Telemetry != nil && s.Telemetry.Metrics() != nil {
+    m := s.Telemetry.Metrics()
+    
+    // Counter: Track request count
+    m.Counter(ctx, "user.create.requests", 1, "operation", "create_user")
+    
+    // Timer: Track request duration (automatic)
+    defer m.Timer(ctx, "user.create.duration", "operation", "create_user")()
+}
+```
+
+**Just 3 clean lines** for full metrics instrumentation!
 
 #### Supported Backends
 

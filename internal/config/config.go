@@ -35,7 +35,9 @@ type TelemetryConfig struct {
 	Enabled        bool
 	ServiceName    string
 	ServiceVersion string
-	OTLPEndpoint   string
+	Endpoint       string
+	BatchSize      int
+	ExportInterval time.Duration
 }
 
 // Load loads configuration from environment variables
@@ -59,7 +61,9 @@ func Load() (*Config, error) {
 			Enabled:        getEnvAsBool("TELEMETRY_ENABLED", true),
 			ServiceName:    getEnv("TELEMETRY_SERVICE_NAME", getEnv("APP_NAME", "go-template")),
 			ServiceVersion: getEnv("TELEMETRY_SERVICE_VERSION", "1.0.0"),
-			OTLPEndpoint:   getEnv("OTEL_EXPORTER_OTLP_ENDPOINT", "localhost:4317"),
+			Endpoint:       getEnv("TELEMETRY_ENDPOINT", "localhost:4317"),
+			BatchSize:      getEnvAsInt("TELEMETRY_BATCH_SIZE", 512),
+			ExportInterval: getEnvAsDuration("TELEMETRY_EXPORT_INTERVAL", 5*time.Second),
 		},
 	}
 

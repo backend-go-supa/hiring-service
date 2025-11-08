@@ -11,6 +11,7 @@ import (
 
 	"github.com/gosupa/go-template/internal/clients"
 	"github.com/gosupa/go-template/internal/config"
+	"github.com/gosupa/go-template/internal/telemetry"
 	"github.com/gosupa/go-template/proto/go-template/gen"
 )
 
@@ -18,9 +19,10 @@ import (
 type Server struct {
 	gen.UnimplementedUserServiceServer
 
-	Config  *config.Config
-	Logger  *slog.Logger
-	Clients *Clients
+	Config    *config.Config
+	Logger    *slog.Logger
+	Clients   *Clients
+	Telemetry *telemetry.Telemetry
 }
 
 // Clients holds all external service clients
@@ -32,13 +34,14 @@ type Clients struct {
 }
 
 // NewServer creates a new Server instance with all dependencies
-func NewServer(cfg *config.Config, logger *slog.Logger) *Server {
+func NewServer(cfg *config.Config, logger *slog.Logger, tel *telemetry.Telemetry) *Server {
 	// Initialize clients
 	exampleClient := clients.NewExampleClient("https://api.example.com", logger)
 
 	return &Server{
-		Config: cfg,
-		Logger: logger,
+		Config:    cfg,
+		Logger:    logger,
+		Telemetry: tel,
 		Clients: &Clients{
 			Example: exampleClient,
 		},

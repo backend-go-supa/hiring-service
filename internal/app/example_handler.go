@@ -10,10 +10,22 @@ import (
 
 // CreateUser creates a new user
 func (s *Server) CreateUser(ctx context.Context, req *gen.CreateUserRequest) (*gen.CreateUserResponse, error) {
-	s.Logger.Info("creating user",
+	s.Logger.Info(
+		"creating user",
 		"name", req.GetName(),
 		"email", req.GetEmail(),
 	)
+
+	// Emit custom metrics if telemetry is enabled
+	if s.Telemetry != nil && s.Telemetry.Metrics() != nil {
+		m := s.Telemetry.Metrics()
+
+		// Track request count
+		m.Counter(ctx, "user.create.requests", 1, "operation", "create_user")
+
+		// Track request duration
+		defer m.Timer(ctx, "user.create.duration", "operation", "create_user")()
+	}
 
 	// TODO: Implement actual user creation logic
 	// For now, return a mock response
@@ -32,6 +44,12 @@ func (s *Server) CreateUser(ctx context.Context, req *gen.CreateUserRequest) (*g
 func (s *Server) GetUser(ctx context.Context, req *gen.GetUserRequest) (*gen.GetUserResponse, error) {
 	s.Logger.Info("getting user", "id", req.GetId())
 
+	// Emit custom metrics if telemetry is enabled
+	if s.Telemetry != nil && s.Telemetry.Metrics() != nil {
+		m := s.Telemetry.Metrics()
+		m.Counter(ctx, "user.get.requests", 1, "operation", "get_user")
+	}
+
 	// TODO: Implement actual user retrieval logic
 	// For now, return a mock response
 	user := &gen.User{
@@ -47,7 +65,8 @@ func (s *Server) GetUser(ctx context.Context, req *gen.GetUserRequest) (*gen.Get
 
 // ListUsers retrieves a list of users
 func (s *Server) ListUsers(ctx context.Context, req *gen.ListUsersRequest) (*gen.ListUsersResponse, error) {
-	s.Logger.Info("listing users",
+	s.Logger.Info(
+		"listing users",
 		"page_size", req.GetPageSize(),
 		"page_number", req.GetPageNumber(),
 	)
@@ -75,7 +94,8 @@ func (s *Server) ListUsers(ctx context.Context, req *gen.ListUsersRequest) (*gen
 
 // UpdateUser updates an existing user
 func (s *Server) UpdateUser(ctx context.Context, req *gen.UpdateUserRequest) (*gen.UpdateUserResponse, error) {
-	s.Logger.Info("updating user",
+	s.Logger.Info(
+		"updating user",
 		"id", req.GetId(),
 		"name", req.GetName(),
 		"email", req.GetEmail(),

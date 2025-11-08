@@ -48,7 +48,9 @@ func run() error {
 		ServiceVersion: cfg.Telemetry.ServiceVersion,
 		Environment:    cfg.App.Env,
 		Enabled:        cfg.Telemetry.Enabled,
-		OTLPEndpoint:   cfg.Telemetry.OTLPEndpoint,
+		Endpoint:       cfg.Telemetry.Endpoint,
+		BatchSize:      cfg.Telemetry.BatchSize,
+		ExportInterval: cfg.Telemetry.ExportInterval,
 	}, appLogger.Logger)
 	if err != nil {
 		return fmt.Errorf("failed to initialize telemetry: %w", err)
@@ -56,7 +58,7 @@ func run() error {
 	defer tel.Shutdown(ctx)
 
 	// Initialize application server with all dependencies
-	appServer := app.NewServer(cfg, appLogger.Logger)
+	appServer := app.NewServer(cfg, appLogger.Logger, tel)
 	defer appServer.Close()
 
 	// Create gRPC server with interceptors

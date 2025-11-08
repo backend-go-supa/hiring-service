@@ -7,8 +7,11 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
+	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/propagation"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	semconv "go.opentelemetry.io/otel/semconv/v1.21.0"
@@ -21,16 +24,21 @@ type Config struct {
 	ServiceVersion string
 	Environment    string
 	Enabled        bool
-	OTLPEndpoint   string
+	Endpoint       string
+	BatchSize      int
+	ExportInterval time.Duration
 }
 
 // Telemetry holds OpenTelemetry providers
 type Telemetry struct {
 	tracerProvider *sdktrace.TracerProvider
+	meterProvider  *sdkmetric.MeterProvider
+	metrics        *Metrics
 	logger         *slog.Logger
 }
 
 // New creates a new telemetry instance with OpenTelemetry
+// Exports traces and metrics to a single endpoint (e.g., Jaeger, OTEL Collector)
 func New(ctx context.Context, cfg Config, logger *slog.Logger) (*Telemetry, error) {
 	if !cfg.Enabled {
 		logger.Info("telemetry disabled")
@@ -49,24 +57,61 @@ func New(ctx context.Context, cfg Config, logger *slog.Logger) (*Telemetry, erro
 		return nil, fmt.Errorf("failed to create resource: %w", err)
 	}
 
-	// Create OTLP trace exporter
-	traceExporter, err := otlptracegrpc.New(ctx,
-		otlptracegrpc.WithEndpoint(cfg.OTLPEndpoint),
-		otlptracegrpc.WithInsecure(), // Use WithTLSCredentials for production
+	// Create OTLP trace exporter (simple gRPC export to endpoint)
+	traceExporter, err := otlptracegrpc.New(
+		ctx,
+		otlptracegrpc.WithEndpoint(cfg.Endpoint),
+		otlptracegrpc.WithInsecure(), // Use WithTLSCredentials in production
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create trace exporter: %w", err)
 	}
 
-	// Create tracer provider
+	// Create tracer provider with batch processor
+	batchOptions := []sdktrace.BatchSpanProcessorOption{}
+	if cfg.BatchSize > 0 {
+		batchOptions = append(batchOptions, sdktrace.WithMaxExportBatchSize(cfg.BatchSize))
+	}
+	if cfg.ExportInterval > 0 {
+		batchOptions = append(batchOptions, sdktrace.WithBatchTimeout(cfg.ExportInterval))
+	}
+
 	tracerProvider := sdktrace.NewTracerProvider(
-		sdktrace.WithBatcher(traceExporter),
+		sdktrace.WithBatcher(traceExporter, batchOptions...),
 		sdktrace.WithResource(res),
-		sdktrace.WithSampler(sdktrace.AlwaysSample()), // Configure sampling as needed
+		sdktrace.WithSampler(sdktrace.AlwaysSample()),
 	)
 
 	// Set global tracer provider
 	otel.SetTracerProvider(tracerProvider)
+
+	// Create OTLP metric exporter (simple gRPC export to endpoint)
+	metricExporter, err := otlpmetricgrpc.New(
+		ctx,
+		otlpmetricgrpc.WithEndpoint(cfg.Endpoint),
+		otlpmetricgrpc.WithInsecure(), // Use WithTLSCredentials in production
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create metric exporter: %w", err)
+	}
+
+	// Create meter provider with periodic reader
+	readerOptions := []sdkmetric.PeriodicReaderOption{}
+	if cfg.ExportInterval > 0 {
+		readerOptions = append(readerOptions, sdkmetric.WithInterval(cfg.ExportInterval))
+	}
+
+	meterProvider := sdkmetric.NewMeterProvider(
+		sdkmetric.WithReader(sdkmetric.NewPeriodicReader(metricExporter, readerOptions...)),
+		sdkmetric.WithResource(res),
+	)
+
+	// Set global meter provider
+	otel.SetMeterProvider(meterProvider)
+
+	// Create metrics helper
+	meter := meterProvider.Meter(cfg.ServiceName)
+	metrics := NewMetrics(meter)
 
 	// Set global propagator for context propagation (W3C Trace Context)
 	otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(
@@ -77,18 +122,22 @@ func New(ctx context.Context, cfg Config, logger *slog.Logger) (*Telemetry, erro
 	logger.Info("telemetry initialized",
 		"service", cfg.ServiceName,
 		"version", cfg.ServiceVersion,
-		"endpoint", cfg.OTLPEndpoint,
+		"endpoint", cfg.Endpoint,
+		"batch_size", cfg.BatchSize,
+		"export_interval", cfg.ExportInterval,
 	)
 
 	return &Telemetry{
 		tracerProvider: tracerProvider,
+		meterProvider:  meterProvider,
+		metrics:        metrics,
 		logger:         logger,
 	}, nil
 }
 
 // Shutdown gracefully shuts down telemetry providers
 func (t *Telemetry) Shutdown(ctx context.Context) error {
-	if t.tracerProvider == nil {
+	if t.tracerProvider == nil && t.meterProvider == nil {
 		return nil
 	}
 
@@ -97,14 +146,37 @@ func (t *Telemetry) Shutdown(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	if err := t.tracerProvider.Shutdown(ctx); err != nil {
-		return fmt.Errorf("failed to shutdown tracer provider: %w", err)
+	var err error
+	if t.tracerProvider != nil {
+		if shutdownErr := t.tracerProvider.Shutdown(ctx); shutdownErr != nil {
+			err = fmt.Errorf("failed to shutdown tracer provider: %w", shutdownErr)
+		}
 	}
 
-	return nil
+	if t.meterProvider != nil {
+		if shutdownErr := t.meterProvider.Shutdown(ctx); shutdownErr != nil {
+			if err != nil {
+				err = fmt.Errorf("%w; failed to shutdown meter provider: %w", err, shutdownErr)
+			} else {
+				err = fmt.Errorf("failed to shutdown meter provider: %w", shutdownErr)
+			}
+		}
+	}
+
+	return err
 }
 
 // Tracer returns a tracer for the given name
 func (t *Telemetry) Tracer(name string) trace.Tracer {
 	return otel.Tracer(name)
+}
+
+// Meter returns a meter for the given name
+func (t *Telemetry) Meter(name string) metric.Meter {
+	return otel.Meter(name)
+}
+
+// Metrics returns the metrics helper for simplified metric emission
+func (t *Telemetry) Metrics() *Metrics {
+	return t.metrics
 }

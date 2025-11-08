@@ -4,7 +4,10 @@ This document describes the OpenTelemetry integration in the go-template project
 
 ## Overview
 
-OpenTelemetry provides distributed tracing and observability for your gRPC microservices. This integration automatically captures traces for all gRPC requests.
+OpenTelemetry provides comprehensive observability for your gRPC microservices:
+- **Distributed Tracing**: Automatically captures traces for all gRPC requests
+- **Custom Metrics**: Emit counters, histograms, and gauges for business logic
+- **Standards-Based**: Uses W3C Trace Context and OTLP protocol
 
 ## Architecture
 
@@ -12,13 +15,15 @@ OpenTelemetry provides distributed tracing and observability for your gRPC micro
 ┌─────────────┐      OTLP/gRPC      ┌──────────────────┐
 │             │     (port 4317)     │                  │
 │  gRPC App   ├────────────────────►│  OTEL Collector  │
-│             │                     │  (or Jaeger)     │
+│  + Traces   │                     │  (or Jaeger)     │
+│  + Metrics  │                     │                  │
 └─────────────┘                     └────────┬─────────┘
                                              │
                                              ▼
                                     ┌─────────────────┐
                                     │   Jaeger UI     │
                                     │  (port 16686)   │
+                                    │  Traces+Metrics │
                                     └─────────────────┘
 ```
 
@@ -29,13 +34,17 @@ OpenTelemetry provides distributed tracing and observability for your gRPC micro
 #### `telemetry.go`
 - **New()**: Initializes OpenTelemetry with:
   - OTLP trace exporter (gRPC)
+  - OTLP metric exporter (gRPC)
   - Tracer provider with batch span processor
+  - Meter provider with periodic reader
   - W3C Trace Context propagation
   - Resource attributes (service name, version, environment)
   
-- **Shutdown()**: Gracefully shuts down telemetry
+- **Shutdown()**: Gracefully shuts down telemetry (traces + metrics)
   
 - **Tracer()**: Returns tracer for manual instrumentation
+
+- **Meter()**: Returns meter for custom metrics
 
 #### `grpc.go`
 - **UnaryServerInterceptor()**: Automatic gRPC tracing
