@@ -7,4 +7,4 @@ package clients
 //   - REST API clients
 //   - External gRPC service clients
 //   - Third-party service integrations
-//   - Message queue clients
+//   - Message queue, cache, database clients

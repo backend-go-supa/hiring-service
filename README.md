@@ -1,6 +1,6 @@
-# Go Template
+# Go gRPC Template
 
-A production-ready Go template repository with best practices, modern tooling, and comprehensive examples. Perfect for starting new Go projects quickly.
+A production-ready Go gRPC template with best practices, modern tooling, and Protocol Buffers. Perfect for starting new gRPC microservices quickly.
 
 [![CI](https://github.com/gosupa/go-template/actions/workflows/ci.yml/badge.svg)](https://github.com/gosupa/go-template/actions/workflows/ci.yml)
 [![Go Report Card](https://goreportcard.com/badge/github.com/gosupa/go-template)](https://goreportcard.com/report/github.com/gosupa/go-template)
@@ -10,11 +10,11 @@ A production-ready Go template repository with best practices, modern tooling, a
 
 - 🏗️ **Clean Architecture** - Well-organized project structure following Go best practices
 - 🔧 **Configuration Management** - Environment-based configuration with sensible defaults
-- 🗄️ **Database Integration** - PostgreSQL with connection pooling and migrations
-- 🌐 **HTTP Server** - Chi router with middleware (CORS, logging, recovery)
+- 🌐 **gRPC Server** - High-performance gRPC server with interceptors (middleware)
+- 📦 **Protocol Buffers** - Strongly-typed API contracts with proto files
 - 📝 **Structured Logging** - Using Go's standard `log/slog` package
-- 🐳 **Docker Support** - Multi-stage Dockerfile and docker-compose setup
-- 🧪 **Testing** - Example tests with mocking utilities
+- 🐳 **Docker Support** - Multi-stage Dockerfile ready for containerization
+- 🧪 **Testing Ready** - Structure prepared for unit and integration tests
 - 🔄 **CI/CD** - GitHub Actions workflow for testing and linting
 - 🛠️ **Developer Tools** - Makefile, hot reload with Air, and more
 
@@ -22,34 +22,39 @@ A production-ready Go template repository with best practices, modern tooling, a
 
 ```
 .
+├── proto/
+│   └── go-template/             # Service-specific proto definitions
+│       ├── gen/                 # Generated Go code
+│       │   ├── *.pb.go
+│       │   └── *_grpc.pb.go
+│       └── user_service.proto
 ├── cmd/
 │   └── app/
 │       └── main.go              # Application entry point
 ├── internal/
+│   ├── app/                     # Application server
+│   │   ├── server.go            # Server with interceptors
+│   │   └── user_handler.go     # User service handlers
+│   ├── clients/                 # External service clients
+│   │   └── example.go
 │   ├── config/
 │   │   └── config.go            # Configuration management
-│   ├── database/
-│   │   ├── database.go          # Database connection & migrations
-│   │   └── migrations/          # SQL migrations
-│   ├── handlers/
-│   │   ├── handler.go           # HTTP handler setup
-│   │   ├── health.go            # Health check endpoints
-│   │   └── users.go             # Example CRUD endpoints
+│   ├── converter/               # Model converters
+│   │   └── user.go
 │   ├── logger/
 │   │   └── logger.go            # Structured logging
-│   ├── server/
-│   │   ├── server.go            # HTTP server setup
-│   │   └── middleware.go        # Custom middleware
-│   └── testutil/
-│       └── database.go          # Testing utilities
-├── .github/
-│   └── workflows/
-│       └── ci.yml               # CI/CD pipeline
+│   └── models/                  # Database models
+│       └── user.go
+├── charts/                      # Helm charts
+│   └── go-template/
+│       ├── values-dev.yaml
+│       └── values-prod.yaml
+├── scripts/
+│   └── setup.sh                 # Automated setup script
 ├── .air.toml                    # Hot reload configuration
 ├── .env.example                 # Example environment variables
 ├── .gitignore
 ├── .golangci.yml               # Linter configuration
-├── docker-compose.yml          # Docker Compose setup
 ├── Dockerfile                  # Multi-stage Docker build
 ├── go.mod                      # Go modules
 ├── Makefile                    # Build and dev commands
@@ -61,7 +66,7 @@ A production-ready Go template repository with best practices, modern tooling, a
 ### Prerequisites
 
 - Go 1.22 or higher
-- PostgreSQL 14+ (or use Docker Compose)
+- Protocol Buffers compiler (protoc)
 - Make (optional, but recommended)
 
 ### Installation
@@ -79,26 +84,27 @@ A production-ready Go template repository with best practices, modern tooling, a
    # Replace github.com/gosupa/go-template with your module name
    go mod edit -module github.com/yourusername/your-project
    find . -type f -name "*.go" -exec sed -i '' 's|github.com/gosupa/go-template|github.com/yourusername/your-project|g' {} +
+   find . -type f -name "*.proto" -exec sed -i '' 's|github.com/gosupa/go-template|github.com/yourusername/your-project|g' {} +
    ```
 
-3. **Install dependencies:**
+3. **Install dependencies and tools:**
 
    ```bash
    go mod download
-   go mod tidy
+   make install-tools
    ```
 
-4. **Set up environment variables:**
+4. **Generate code from proto files:**
+
+   ```bash
+   make proto
+   ```
+
+5. **Set up environment variables:**
 
    ```bash
    cp .env.example .env
    # Edit .env with your configuration
-   ```
-
-5. **Start PostgreSQL (using Docker):**
-
-   ```bash
-   docker-compose up -d postgres
    ```
 
 6. **Run the application:**
@@ -109,23 +115,23 @@ A production-ready Go template repository with best practices, modern tooling, a
    go run cmd/app/main.go
    ```
 
-The server will start on `http://localhost:8080`
+The gRPC server will start on `localhost:50051`
 
 ## 🛠️ Development
 
 ### Using Make
 
 ```bash
-make help              # Display available commands
+make help              # Display all available commands
 make build             # Build the application
 make run               # Run the application
 make test              # Run tests
 make test-coverage     # Run tests with coverage report
 make lint              # Run linter
 make fmt               # Format code
+make proto             # Generate Go code from proto files
+make proto-clean       # Clean generated proto files
 make docker-build      # Build Docker image
-make docker-up         # Start all services with Docker Compose
-make docker-down       # Stop all services
 ```
 
 ### Hot Reload
@@ -136,6 +142,16 @@ For development with hot reload, install [Air](https://github.com/cosmtrek/air):
 go install github.com/cosmtrek/air@latest
 make dev
 ```
+
+### Working with Protocol Buffers
+
+After modifying `.proto` files in `api/proto/v1/`, regenerate Go code:
+
+```bash
+make proto
+```
+
+This will create/update files in `api/v1/` directory.
 
 ## 🧪 Testing
 
@@ -151,72 +167,49 @@ Run tests with coverage:
 make test-coverage
 ```
 
-The template includes example tests with mocking utilities in `internal/testutil/`.
+### Testing gRPC Services
 
-## 🗄️ Database Migrations
+You can test gRPC services using tools like:
 
-Migrations are managed using [Goose](https://github.com/pressly/goose) and are embedded in the binary.
+- **grpcurl** - Command-line tool for interacting with gRPC servers
+- **BloomRPC** - GUI client for gRPC services
+- **Postman** - Now supports gRPC
 
-### Create a new migration:
-
-```bash
-make migrate-create name=add_new_table
-```
-
-### Run migrations:
+Example using grpcurl:
 
 ```bash
-make migrate-up
-```
+# Install grpcurl
+go install github.com/fullstorydev/grpcurl/cmd/grpcurl@latest
 
-### Rollback migration:
+# List services (reflection must be enabled)
+grpcurl -plaintext localhost:50051 list
 
-```bash
-make migrate-down
-```
-
-## 🐳 Docker
-
-### Build and run with Docker Compose:
-
-```bash
-docker-compose up --build
-```
-
-This will start both the application and PostgreSQL database.
-
-### Build Docker image only:
-
-```bash
-make docker-build
-```
-
-## 📚 API Endpoints
-
-### Health Checks
-
-- `GET /health` - Basic health check
-- `GET /ready` - Readiness check (includes database connectivity)
-
-### Users API (Example)
-
-- `GET /api/v1/users` - List all users
-- `POST /api/v1/users` - Create a new user
-- `GET /api/v1/users/{id}` - Get a user by ID
-- `PUT /api/v1/users/{id}` - Update a user
-- `DELETE /api/v1/users/{id}` - Delete a user
-
-Example request:
-
-```bash
 # Create a user
-curl -X POST http://localhost:8080/api/v1/users \
-  -H "Content-Type: application/json" \
-  -d '{"email":"user@example.com","name":"John Doe"}'
+grpcurl -plaintext -d '{"email": "test@example.com", "name": "Test User"}' \
+  localhost:50051 go_template.v1.UserService/CreateUser
 
 # List users
-curl http://localhost:8080/api/v1/users
+grpcurl -plaintext -d '{}' localhost:50051 go_template.v1.UserService/ListUsers
+
+# Get a user by ID
+grpcurl -plaintext -d '{"id": 1}' localhost:50051 go_template.v1.UserService/GetUser
 ```
+
+## 📚 API Documentation
+
+The API is defined using Protocol Buffers in the `proto/go-template/` directory.
+
+### Services
+
+#### UserService
+
+- `CreateUser(CreateUserRequest)` - Creates a new user
+- `GetUser(GetUserRequest)` - Retrieves a user by ID
+- `ListUsers(ListUsersRequest)` - Lists all users with pagination
+- `UpdateUser(UpdateUserRequest)` - Updates an existing user
+- `DeleteUser(DeleteUserRequest)` - Deletes a user
+
+See proto files for complete message definitions.
 
 ## ⚙️ Configuration
 
@@ -224,19 +217,67 @@ Configuration is managed through environment variables. See `.env.example` for a
 
 Key configuration areas:
 
-- **Application**: Name, environment, port
-- **Database**: Connection settings, pool configuration
-- **Server**: Timeouts, shutdown grace period
+- **Application**: Name, environment, port (default: 50051 for gRPC), shutdown timeout
 - **Logging**: Level (debug/info/warn/error), format (json/text)
-- **CORS**: Allowed origins, methods, headers
+- **Telemetry**: OpenTelemetry for distributed tracing and APM
+
+### OpenTelemetry (OTEL) Configuration
+
+The template includes built-in support for OpenTelemetry distributed tracing:
+
+```env
+TELEMETRY_ENABLED=true
+TELEMETRY_SERVICE_NAME=go-template
+TELEMETRY_SERVICE_VERSION=1.0.0
+OTEL_EXPORTER_OTLP_ENDPOINT=localhost:4317
+```
+
+#### Running with Jaeger Locally
+
+1. **Start Jaeger using Docker Compose:**
+
+   ```bash
+   docker-compose -f docker-compose.otel.yaml up -d
+   ```
+
+   This starts:
+   - Jaeger UI at http://localhost:16686
+   - OTLP gRPC receiver at localhost:4317
+   - OTLP HTTP receiver at localhost:4318
+
+2. **Run your application:**
+
+   ```bash
+   make run
+   ```
+
+3. **View traces in Jaeger UI:**
+
+   Open http://localhost:16686 and select your service from the dropdown.
+
+#### OpenTelemetry Features
+
+- **Automatic trace propagation** - Traces are propagated across gRPC calls using W3C Trace Context
+- **gRPC interceptor** - All gRPC requests are automatically traced with span attributes
+- **OTLP exporter** - Traces sent via OTLP protocol (compatible with Jaeger, Grafana Tempo, etc.)
+- **Configurable sampling** - Adjust sampling rate in `internal/telemetry/telemetry.go`
+- **Resource attributes** - Service name, version, and environment automatically added to traces
+
+#### Supported Backends
+
+The OTLP exporter is compatible with various observability backends:
+- [Jaeger](https://www.jaegertracing.io/) - Open source distributed tracing
+- [Grafana Tempo](https://grafana.com/oss/tempo/) - High-scale distributed tracing
+- [Honeycomb](https://www.honeycomb.io/) - Observability platform
+- [Datadog](https://www.datadoghq.com/) - Monitoring and APM
+- [New Relic](https://newrelic.com/) - Full-stack observability
 
 ## 🔒 Security
 
-- CORS middleware configured
-- Recovery middleware for panic handling
-- Request ID tracking
-- Input validation on API endpoints
-- SQL injection prevention through parameterized queries
+- gRPC interceptors for logging and recovery
+- Request tracking and structured logging
+- Input validation in service methods
+- Graceful shutdown handling
 
 ## 📝 Logging
 
@@ -244,8 +285,31 @@ The template uses Go's standard `log/slog` package for structured logging:
 
 - Structured JSON or text output
 - Configurable log levels
-- Request/response logging
+- Request/response logging via interceptors
 - Error tracking with context
+
+## 📦 Project Organization
+
+### `/api`
+Protocol Buffer definitions and generated code
+
+### `/internal/clients`
+External service clients (HTTP, gRPC, message queues, etc.)
+
+### `/internal/config`
+Application configuration management
+
+### `/internal/grpc`
+gRPC server setup and interceptors (middleware)
+
+### `/internal/logger`
+Logging configuration and setup
+
+### `/internal/models`
+Database models and data structures
+
+### `/internal/services`
+gRPC service implementations (business logic)
 
 ## 🤝 Contributing
 
@@ -261,10 +325,10 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 
 ## 🙏 Acknowledgments
 
-- [Chi](https://github.com/go-chi/chi) - Lightweight HTTP router
-- [Goose](https://github.com/pressly/goose) - Database migrations
+- [gRPC-Go](https://github.com/grpc/grpc-go) - Go implementation of gRPC
+- [Protocol Buffers](https://protobuf.dev/) - Google's data interchange format
 - [Air](https://github.com/cosmtrek/air) - Live reload for Go apps
-- [sqlmock](https://github.com/DATA-DOG/go-sqlmock) - SQL mock driver for testing
+- [grpcurl](https://github.com/fullstorydev/grpcurl) - Command-line tool for gRPC
 
 ## 📞 Support
 
@@ -272,4 +336,4 @@ If you have any questions or need help, please open an issue in the GitHub repos
 
 ---
 
-**Happy coding! 🚀**
+**Happy coding with gRPC! 🚀**

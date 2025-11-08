@@ -1,0 +1,15 @@
+1. Get the application name by running:
+  export APP_NAME=$(kubectl get deployment {{ include "go-template.fullname" . }} -o jsonpath="{.spec.template.spec.containers[0].env[?(@.name=='APP_NAME')].value}")
+
+2. Get the gRPC service endpoint:
+  export SERVICE_NAME=$(kubectl get svc {{ include "go-template.fullname" . }} -o jsonpath="{.metadata.name}")
+  echo "gRPC endpoint: $SERVICE_NAME:{{ .Values.service.port }}"
+
+3. Forward the gRPC port to your local machine:
+  kubectl port-forward svc/{{ include "go-template.fullname" . }} {{ .Values.service.port }}:{{ .Values.service.port }}
+
+4. Test the health check using grpcurl:
+  grpcurl -plaintext localhost:{{ .Values.service.port }} api.v1.HealthService/Check
+
+Environment: {{ .Values.app.env }}
+Replicas: {{ if .Values.autoscaling.enabled }}{{ .Values.autoscaling.minReplicas }}-{{ .Values.autoscaling.maxReplicas }} (autoscaling){{ else }}{{ .Values.replicaCount }}{{ end }}

@@ -1,9 +1,11 @@
-.PHONY: help build run test clean lint fmt docker-build docker-up docker-down migrate-up migrate-down
+.PHONY: help build run test clean lint fmt proto docker-build docker-up docker-down
 
 # Variables
 APP_NAME=app
 DOCKER_IMAGE=go-template
 MAIN_PATH=./cmd/app
+PROTO_DIR=proto/go-template
+OUT_DIR=proto/go-template/gen
 
 help: ## Display this help screen
 	@grep -h -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-30s\033[0m %s\n", $$1, $$2}'
@@ -42,9 +44,24 @@ tidy: ## Tidy go modules
 	@echo "Tidying modules..."
 	@go mod tidy
 
+proto: ## Generate Go code from proto files
+	@echo "Generating Go code from proto files..."
+	@protoc --go_out=$(OUT_DIR) --go_opt=paths=source_relative \
+		--go-grpc_out=$(OUT_DIR) --go-grpc_opt=paths=source_relative \
+		--proto_path=proto/go-template \
+		proto/go-template/*.proto
+	@echo "Proto generation complete!"
+
+proto-clean: ## Clean generated proto files
+	@echo "Cleaning generated proto files..."
+	@rm -f $(OUT_DIR)/*.pb.go
+	@echo "Clean complete!"
+
 install-tools: ## Install development tools
 	@echo "Installing tools..."
 	@go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
+	@go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
+	@go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest
 
 docker-build: ## Build Docker image
 	@echo "Building Docker image..."
@@ -61,17 +78,17 @@ docker-down: ## Stop services with docker-compose
 docker-logs: ## View docker-compose logs
 	@docker-compose logs -f
 
-migrate-up: ## Run database migrations up
-	@echo "Running migrations up..."
-	@go run $(MAIN_PATH) migrate up
-
-migrate-down: ## Run database migrations down
-	@echo "Running migrations down..."
-	@go run $(MAIN_PATH) migrate down
-
-migrate-create: ## Create a new migration file (usage: make migrate-create name=create_users_table)
-	@echo "Creating migration..."
-	@goose -dir migrations create $(name) sql
-
 dev: ## Run in development mode with hot reload (requires air)
 	@air || (echo "Install air: go install github.com/cosmtrek/air@latest" && exit 1)
+
+otel-up: ## Start OpenTelemetry stack (Jaeger + Collector)
+	@echo "Starting OpenTelemetry stack..."
+	@docker-compose -f docker-compose.otel.yaml up -d
+	@echo "Jaeger UI available at http://localhost:16686"
+
+otel-down: ## Stop OpenTelemetry stack
+	@echo "Stopping OpenTelemetry stack..."
+	@docker-compose -f docker-compose.otel.yaml down
+
+otel-logs: ## View OpenTelemetry stack logs
+	@docker-compose -f docker-compose.otel.yaml logs -f

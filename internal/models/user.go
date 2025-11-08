@@ -10,16 +10,3 @@ type User struct {
 	CreatedAt time.Time `json:"created_at" db:"created_at"`
 	UpdatedAt time.Time `json:"updated_at" db:"updated_at"`
 }
-
-// CreateUserParams represents parameters for creating a user
-type CreateUserParams struct {
-	Email string
-	Name  string
-}
-
-// UpdateUserParams represents parameters for updating a user
-type UpdateUserParams struct {
-	ID    int64
-	Email *string
-	Name  *string
-}

@@ -1,17 +1,22 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
+	"net"
 	"os"
 	"os/signal"
 	"syscall"
 
-	apiv1 "github.com/gosupa/go-template/api/v1"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/reflection"
+
+	"github.com/gosupa/go-template/internal/app"
 	"github.com/gosupa/go-template/internal/config"
-	"github.com/gosupa/go-template/internal/grpc"
 	"github.com/gosupa/go-template/internal/logger"
-	"github.com/gosupa/go-template/internal/services"
+	"github.com/gosupa/go-template/internal/telemetry"
+	"github.com/gosupa/go-template/proto/go-template/gen"
 )
 
 func main() {
@@ -21,6 +26,8 @@ func main() {
 }
 
 func run() error {
+	ctx := context.Background()
+
 	// Load configuration
 	cfg, err := config.Load()
 	if err != nil {
@@ -35,23 +42,55 @@ func run() error {
 		"port", cfg.App.Port,
 	)
 
-	// Initialize gRPC server
-	grpcServer := grpc.New(grpc.Config{
-		Port:   fmt.Sprintf("%d", cfg.App.Port),
-		Logger: appLogger.Logger,
-	})
+	// Initialize telemetry (OpenTelemetry)
+	tel, err := telemetry.New(ctx, telemetry.Config{
+		ServiceName:    cfg.Telemetry.ServiceName,
+		ServiceVersion: cfg.Telemetry.ServiceVersion,
+		Environment:    cfg.App.Env,
+		Enabled:        cfg.Telemetry.Enabled,
+		OTLPEndpoint:   cfg.Telemetry.OTLPEndpoint,
+	}, appLogger.Logger)
+	if err != nil {
+		return fmt.Errorf("failed to initialize telemetry: %w", err)
+	}
+	defer tel.Shutdown(ctx)
 
-	// Initialize and register services
-	healthService := services.NewHealthService(appLogger.Logger)
-	userService := services.NewUserService(appLogger.Logger)
+	// Initialize application server with all dependencies
+	appServer := app.NewServer(cfg, appLogger.Logger)
+	defer appServer.Close()
 
-	apiv1.RegisterHealthServiceServer(grpcServer.GRPCServer(), healthService)
-	apiv1.RegisterUserServiceServer(grpcServer.GRPCServer(), userService)
+	// Create gRPC server with interceptors
+	interceptors := []grpc.UnaryServerInterceptor{
+		appServer.RecoveryInterceptor(),
+	}
+
+	// Add telemetry interceptor if enabled
+	if cfg.Telemetry.Enabled {
+		interceptors = append(interceptors, telemetry.UnaryServerInterceptor())
+	}
+
+	grpcServer := grpc.NewServer(
+		grpc.ChainUnaryInterceptor(interceptors...),
+	)
+
+	// Enable gRPC reflection for development tools
+	reflection.Register(grpcServer)
+
+	// Register services
+	gen.RegisterUserServiceServer(grpcServer, appServer)
 
 	// Start server in a goroutine
+	addr := fmt.Sprintf("%s:%d", cfg.App.Host, cfg.App.Port)
+	lis, err := net.Listen("tcp", addr)
+	if err != nil {
+		return fmt.Errorf("failed to listen on %s: %w", addr, err)
+	}
+
+	appLogger.Info("gRPC server listening", "address", addr)
+
 	serverErrors := make(chan error, 1)
 	go func() {
-		serverErrors <- grpcServer.Start()
+		serverErrors <- grpcServer.Serve(lis)
 	}()
 
 	// Listen for shutdown signals
@@ -64,7 +103,7 @@ func run() error {
 		return fmt.Errorf("server error: %w", err)
 	case sig := <-shutdown:
 		appLogger.Info("shutdown signal received", "signal", sig.String())
-		grpcServer.Stop()
+		grpcServer.GracefulStop()
 		appLogger.Info("server stopped gracefully")
 	}
 

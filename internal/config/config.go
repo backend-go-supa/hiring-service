@@ -1,10 +1,8 @@
 package config
 
 import (
-	"fmt"
 	"os"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/joho/godotenv"
@@ -12,39 +10,17 @@ import (
 
 // Config holds all application configuration
 type Config struct {
-	App      AppConfig
-	Database DatabaseConfig
-	Server   ServerConfig
-	Log      LogConfig
-	CORS     CORSConfig
+	App       AppConfig
+	Log       LogConfig
+	Telemetry TelemetryConfig
 }
 
 // AppConfig holds application-level configuration
 type AppConfig struct {
-	Name string
-	Env  string
-	Port int
-	Host string
-}
-
-// DatabaseConfig holds database connection configuration
-type DatabaseConfig struct {
-	Host            string
-	Port            int
-	User            string
-	Password        string
 	Name            string
-	SSLMode         string
-	MaxOpenConns    int
-	MaxIdleConns    int
-	ConnMaxLifetime time.Duration
-}
-
-// ServerConfig holds HTTP server configuration
-type ServerConfig struct {
-	ReadTimeout     time.Duration
-	WriteTimeout    time.Duration
-	IdleTimeout     time.Duration
+	Env             string
+	Port            int
+	Host            string
 	ShutdownTimeout time.Duration
 }
 
@@ -54,14 +30,12 @@ type LogConfig struct {
 	Format string
 }
 
-// CORSConfig holds CORS configuration
-type CORSConfig struct {
-	AllowedOrigins   []string
-	AllowedMethods   []string
-	AllowedHeaders   []string
-	ExposedHeaders   []string
-	AllowCredentials bool
-	MaxAge           int
+// TelemetryConfig holds OpenTelemetry configuration
+type TelemetryConfig struct {
+	Enabled        bool
+	ServiceName    string
+	ServiceVersion string
+	OTLPEndpoint   string
 }
 
 // Load loads configuration from environment variables
@@ -71,55 +45,28 @@ func Load() (*Config, error) {
 
 	cfg := &Config{
 		App: AppConfig{
-			Name: getEnv("APP_NAME", "go-template"),
-			Env:  getEnv("APP_ENV", "development"),
-			Port: getEnvAsInt("APP_PORT", 8080),
-			Host: getEnv("APP_HOST", "0.0.0.0"),
-		},
-		Database: DatabaseConfig{
-			Host:            getEnv("DB_HOST", "localhost"),
-			Port:            getEnvAsInt("DB_PORT", 5432),
-			User:            getEnv("DB_USER", "postgres"),
-			Password:        getEnv("DB_PASSWORD", "postgres"),
-			Name:            getEnv("DB_NAME", "go_template"),
-			SSLMode:         getEnv("DB_SSLMODE", "disable"),
-			MaxOpenConns:    getEnvAsInt("DB_MAX_OPEN_CONNS", 25),
-			MaxIdleConns:    getEnvAsInt("DB_MAX_IDLE_CONNS", 5),
-			ConnMaxLifetime: getEnvAsDuration("DB_CONN_MAX_LIFETIME", 5*time.Minute),
-		},
-		Server: ServerConfig{
-			ReadTimeout:     getEnvAsDuration("READ_TIMEOUT", 10*time.Second),
-			WriteTimeout:    getEnvAsDuration("WRITE_TIMEOUT", 10*time.Second),
-			IdleTimeout:     getEnvAsDuration("IDLE_TIMEOUT", 120*time.Second),
+			Name:            getEnv("APP_NAME", "go-template"),
+			Env:             getEnv("APP_ENV", "development"),
+			Port:            getEnvAsInt("APP_PORT", 50051),
+			Host:            getEnv("APP_HOST", "0.0.0.0"),
 			ShutdownTimeout: getEnvAsDuration("SHUTDOWN_TIMEOUT", 30*time.Second),
 		},
 		Log: LogConfig{
 			Level:  getEnv("LOG_LEVEL", "info"),
 			Format: getEnv("LOG_FORMAT", "json"),
 		},
-		CORS: CORSConfig{
-			AllowedOrigins:   getEnvAsSlice("CORS_ALLOWED_ORIGINS", []string{"*"}),
-			AllowedMethods:   getEnvAsSlice("CORS_ALLOWED_METHODS", []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"}),
-			AllowedHeaders:   getEnvAsSlice("CORS_ALLOWED_HEADERS", []string{"Accept", "Authorization", "Content-Type"}),
-			ExposedHeaders:   getEnvAsSlice("CORS_EXPOSED_HEADERS", []string{}),
-			AllowCredentials: getEnvAsBool("CORS_ALLOW_CREDENTIALS", true),
-			MaxAge:           getEnvAsInt("CORS_MAX_AGE", 300),
+		Telemetry: TelemetryConfig{
+			Enabled:        getEnvAsBool("TELEMETRY_ENABLED", true),
+			ServiceName:    getEnv("TELEMETRY_SERVICE_NAME", getEnv("APP_NAME", "go-template")),
+			ServiceVersion: getEnv("TELEMETRY_SERVICE_VERSION", "1.0.0"),
+			OTLPEndpoint:   getEnv("OTEL_EXPORTER_OTLP_ENDPOINT", "localhost:4317"),
 		},
 	}
 
 	return cfg, nil
 }
 
-// DSN returns the database connection string
-func (d *DatabaseConfig) DSN() string {
-	return fmt.Sprintf(
-		"host=%s port=%d user=%s password=%s dbname=%s sslmode=%s",
-		d.Host, d.Port, d.User, d.Password, d.Name, d.SSLMode,
-	)
-}
-
 // Helper functions to read environment variables
-
 func getEnv(key, defaultValue string) string {
 	if value := os.Getenv(key); value != "" {
 		return value
@@ -149,12 +96,4 @@ func getEnvAsDuration(key string, defaultValue time.Duration) time.Duration {
 		return value
 	}
 	return defaultValue
-}
-
-func getEnvAsSlice(key string, defaultValue []string) []string {
-	valueStr := os.Getenv(key)
-	if valueStr == "" {
-		return defaultValue
-	}
-	return strings.Split(valueStr, ",")
 }

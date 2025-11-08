@@ -1,10 +1,10 @@
 syntax = "proto3";
 
-package api.v1;
+package go_template.v1;
 
-option go_package = "github.com/gosupa/go-template/api/v1;apiv1";
+option go_package = "github.com/gosupa/go-template/proto/go-template/gen;gen";
 
-// UserService provides operations for user management
+// Change this service and messages as per your application's requirements
 service UserService {
   // CreateUser creates a new user
   rpc CreateUser(CreateUserRequest) returns (CreateUserResponse);

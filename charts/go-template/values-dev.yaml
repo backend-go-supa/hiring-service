@@ -1,0 +1,51 @@
+# Development environment values
+replicaCount: 1
+
+image:
+  pullPolicy: Always
+  tag: "latest"
+
+resources:
+  limits:
+    cpu: 200m
+    memory: 256Mi
+  requests:
+    cpu: 50m
+    memory: 64Mi
+
+autoscaling:
+  enabled: false
+
+app:
+  env: development
+
+log:
+  level: debug
+  format: text
+
+telemetry:
+  enabled: true
+  otlpEndpoint: "otel-collector.observability.svc.cluster.local:4317"
+
+livenessProbe:
+  initialDelaySeconds: 5
+  periodSeconds: 15
+
+readinessProbe:
+  initialDelaySeconds: 3
+  periodSeconds: 10
+
+# Development environment variables
+env:
+  - name: APP_ENV
+    value: "development"
+  - name: LOG_LEVEL
+    value: "debug"
+  - name: LOG_FORMAT
+    value: "text"
+
+podDisruptionBudget:
+  enabled: false
+
+serviceMonitor:
+  enabled: false
