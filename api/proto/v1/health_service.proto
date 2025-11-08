@@ -1,0 +1,29 @@
+syntax = "proto3";
+
+package api.v1;
+
+option go_package = "github.com/gosupa/go-template/api/v1;apiv1";
+
+import "google/protobuf/empty.proto";
+
+// HealthService provides health check endpoints
+service HealthService {
+  // Check returns the health status of the service
+  rpc Check(google.protobuf.Empty) returns (HealthCheckResponse);
+  
+  // Ready returns the readiness status of the service
+  rpc Ready(google.protobuf.Empty) returns (ReadyCheckResponse);
+}
+
+// HealthCheckResponse represents the health check response
+message HealthCheckResponse {
+  string status = 1;
+  string message = 2;
+}
+
+// ReadyCheckResponse represents the readiness check response
+message ReadyCheckResponse {
+  string status = 1;
+  string message = 2;
+  map<string, bool> dependencies = 3;  // e.g., {"database": true, "cache": true}
+}
