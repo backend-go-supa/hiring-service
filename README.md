@@ -262,17 +262,16 @@ OTEL_EXPORTER_OTLP_ENDPOINT=localhost:4317
 - **Configurable sampling** - Adjust sampling rate in `internal/telemetry/telemetry.go`
 - **Resource attributes** - Service name, version, and environment automatically added to traces
 
-**Example metrics** (simplified API from `internal/app/user_handler.go`):
+**Example metrics** (simplified API from `internal/app/example_handler.go`):
 ```go
-if s.Telemetry != nil && s.Telemetry.Metrics() != nil {
-    m := s.Telemetry.Metrics()
-    
-    // Counter: Track request count
-    m.Counter(ctx, "user.create.requests", 1, "operation", "create_user")
-    
-    // Timer: Track request duration (automatic)
-    defer m.Timer(ctx, "user.create.duration", "operation", "create_user")()
-}
+// Always safe to call - no nil checks needed!
+m := s.Telemetry.Metrics()
+
+// Counter: Track request count
+m.Counter(ctx, "user.create.requests", 1, "operation", "create_user")
+
+// Timer: Track request duration (automatic)
+defer m.Timer(ctx, "user.create.duration", "operation", "create_user")()
 ```
 
 **Just 3 clean lines** for full metrics instrumentation!

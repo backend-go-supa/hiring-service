@@ -16,16 +16,10 @@ func (s *Server) CreateUser(ctx context.Context, req *gen.CreateUserRequest) (*g
 		"email", req.GetEmail(),
 	)
 
-	// Emit custom metrics if telemetry is enabled
-	if s.Telemetry != nil && s.Telemetry.Metrics() != nil {
-		m := s.Telemetry.Metrics()
-
-		// Track request count
-		m.Counter(ctx, "user.create.requests", 1, "operation", "create_user")
-
-		// Track request duration
-		defer m.Timer(ctx, "user.create.duration", "operation", "create_user")()
-	}
+	// Emit custom metrics (safe to call even when telemetry is disabled)
+	m := s.Telemetry.Metrics()
+	m.Counter(ctx, "user.create.requests", 1, "operation", "create_user")
+	defer m.Timer(ctx, "user.create.duration", "operation", "create_user")()
 
 	// TODO: Implement actual user creation logic
 	// For now, return a mock response
@@ -44,11 +38,9 @@ func (s *Server) CreateUser(ctx context.Context, req *gen.CreateUserRequest) (*g
 func (s *Server) GetUser(ctx context.Context, req *gen.GetUserRequest) (*gen.GetUserResponse, error) {
 	s.Logger.Info("getting user", "id", req.GetId())
 
-	// Emit custom metrics if telemetry is enabled
-	if s.Telemetry != nil && s.Telemetry.Metrics() != nil {
-		m := s.Telemetry.Metrics()
-		m.Counter(ctx, "user.get.requests", 1, "operation", "get_user")
-	}
+	// Emit custom metrics (safe to call even when telemetry is disabled)
+	m := s.Telemetry.Metrics()
+	m.Counter(ctx, "user.get.requests", 1, "operation", "get_user")
 
 	// TODO: Implement actual user retrieval logic
 	// For now, return a mock response

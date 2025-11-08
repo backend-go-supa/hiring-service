@@ -42,7 +42,10 @@ type Telemetry struct {
 func New(ctx context.Context, cfg Config, logger *slog.Logger) (*Telemetry, error) {
 	if !cfg.Enabled {
 		logger.Info("telemetry disabled")
-		return &Telemetry{logger: logger}, nil
+		return &Telemetry{
+			logger:  logger,
+			metrics: NewMetrics(nil),
+		}, nil
 	}
 
 	// Create resource with service information
@@ -177,6 +180,8 @@ func (t *Telemetry) Meter(name string) metric.Meter {
 }
 
 // Metrics returns the metrics helper for simplified metric emission
+// Always returns a valid Metrics instance (initialized in New())
+// Safe to call without nil checks - metric methods no-op when disabled
 func (t *Telemetry) Metrics() *Metrics {
 	return t.metrics
 }

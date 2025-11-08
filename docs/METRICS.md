@@ -11,6 +11,8 @@ OpenTelemetry metrics provide observability into your application's behavior thr
 
 The template includes a **simplified metrics API** that wraps OpenTelemetry primitives for cleaner code.
 
+**Note**: All metrics methods are safe to call without nil checks. When telemetry is disabled, metric calls silently no-op.
+
 ## Quick Start (Simplified API)
 
 The easiest way to emit metrics is using the simplified API from `s.Telemetry.Metrics()`:
@@ -18,77 +20,63 @@ The easiest way to emit metrics is using the simplified API from `s.Telemetry.Me
 ### 1. Counter - Track Events
 
 ```go
-if s.Telemetry != nil && s.Telemetry.Metrics() != nil {
-    m := s.Telemetry.Metrics()
-    
-    // Increment a counter with tags
-    m.Counter(ctx, "user.create.requests", 1, 
-        "operation", "create_user",
-        "status", "success",
-    )
-}
+m := s.Telemetry.Metrics()
+
+// Increment a counter with tags
+m.Counter(ctx, "user.create.requests", 1, 
+    "operation", "create_user",
+    "status", "success",
+)
 ```
 
 ### 2. Histogram - Track Distributions
 
 ```go
-if s.Telemetry != nil && s.Telemetry.Metrics() != nil {
-    m := s.Telemetry.Metrics()
-    
-    // Record a value (e.g., duration in milliseconds)
-    m.Histogram(ctx, "user.create.duration", 42.5,
-        "operation", "create_user",
-    )
-}
+m := s.Telemetry.Metrics()
+
+// Record a value (e.g., duration in milliseconds)
+m.Histogram(ctx, "user.create.duration", 42.5,
+    "operation", "create_user",
+)
 ```
 
 ### 3. Timer - Automatic Duration Tracking
 
 ```go
-if s.Telemetry != nil && s.Telemetry.Metrics() != nil {
-    m := s.Telemetry.Metrics()
-    
-    // Automatically record duration when function returns
-    defer m.Timer(ctx, "user.create.duration", 
-        "operation", "create_user",
-    )()
-}
+m := s.Telemetry.Metrics()
+
+// Automatically record duration when function returns
+defer m.Timer(ctx, "user.create.duration", 
+    "operation", "create_user",
+)()
 ```
 
 ### 4. Gauge - Track Current Values
 
 ```go
-if s.Telemetry != nil && s.Telemetry.Metrics() != nil {
-    m := s.Telemetry.Metrics()
-    
-    // Add to gauge (can be positive or negative)
-    m.Gauge(ctx, "database.connections.active", 1,
-        "pool", "main",
-    )
-    
-    // Later, decrement when connection closes
-    m.Gauge(ctx, "database.connections.active", -1,
-        "pool", "main",
-    )
-}
+m := s.Telemetry.Metrics()
+
+// Add to gauge (can be positive or negative)
+m.Gauge(ctx, "database.connections.active", 1,
+    "pool", "main",
+)
+
+// Later, decrement when connection closes
+m.Gauge(ctx, "database.connections.active", -1,
+    "pool", "main",
+)
 ```
 
-## Real Example (from user_handler.go)
+## Real Example (from example_handler.go)
 
 Here's how metrics are used in the actual codebase:
 
 ```go
 func (s *Server) CreateUser(ctx context.Context, req *gen.CreateUserRequest) (*gen.CreateUserResponse, error) {
-    // Emit custom metrics if telemetry is enabled
-    if s.Telemetry != nil && s.Telemetry.Metrics() != nil {
-        m := s.Telemetry.Metrics()
-        
-        // Track request count
-        m.Counter(ctx, "user.create.requests", 1, "operation", "create_user")
-        
-        // Track request duration (automatically measured on return)
-        defer m.Timer(ctx, "user.create.duration", "operation", "create_user")()
-    }
+    // Emit custom metrics (safe to call even when telemetry is disabled)
+    m := s.Telemetry.Metrics()
+    m.Counter(ctx, "user.create.requests", 1, "operation", "create_user")
+    defer m.Timer(ctx, "user.create.duration", "operation", "create_user")()
     
     // Your business logic here
     user := createUser(req)
@@ -96,7 +84,8 @@ func (s *Server) CreateUser(ctx context.Context, req *gen.CreateUserRequest) (*g
 }
 ```
 
-**That's it!** No imports, no instrument creation, no attribute building. Just 3 clean lines.
+**That's it!** No imports, no instrument creation, no attribute building, **no nil checks**. Just 3 clean lines.
+
 
 ## Simplified API Reference
 
@@ -388,13 +377,16 @@ The template includes these example metrics:
 ## Best Practices
 
 ### 1. Check Telemetry Availability
+### 1. No Nil Checks Needed
+Metrics are always safe to call - when telemetry is disabled, calls silently no-op:
 ```go
-if s.Telemetry != nil {
-    // Emit metrics
-}
+// Always safe, no checks needed
+m := s.Telemetry.Metrics()
+m.Counter(ctx, "requests", 1)
 ```
 
-### 2. Handle Errors Gracefully
+### 2. Handle Errors Gracefully (Advanced API Only)
+When using the low-level API directly:
 ```go
 counter, err := meter.Int64Counter("requests.total")
 if err != nil {

@@ -9,6 +9,7 @@ import (
 )
 
 // Metrics provides a simple API for emitting custom metrics
+// Handles nil cases internally - safe to call even when telemetry is disabled
 type Metrics struct {
 	meter metric.Meter
 }
@@ -24,8 +25,9 @@ func NewMetrics(meter metric.Meter) *Metrics {
 // name: metric name (e.g., "user.create.requests")
 // value: amount to increment (typically 1)
 // tags: key-value pairs for attributes (e.g., "operation", "create_user")
+// Safe to call even when metrics are disabled - no-ops silently
 func (m *Metrics) Counter(ctx context.Context, name string, value int64, tags ...string) {
-	if m.meter == nil {
+	if m == nil || m.meter == nil {
 		return
 	}
 
@@ -42,8 +44,9 @@ func (m *Metrics) Counter(ctx context.Context, name string, value int64, tags ..
 // name: metric name (e.g., "user.create.duration")
 // value: measured value (e.g., duration in milliseconds)
 // tags: key-value pairs for attributes
+// Safe to call even when metrics are disabled - no-ops silently
 func (m *Metrics) Histogram(ctx context.Context, name string, value float64, tags ...string) {
-	if m.meter == nil {
+	if m == nil || m.meter == nil {
 		return
 	}
 
@@ -60,8 +63,9 @@ func (m *Metrics) Histogram(ctx context.Context, name string, value float64, tag
 // name: metric name (e.g., "database.connections.active")
 // value: current value (can be positive or negative delta)
 // tags: key-value pairs for attributes
+// Safe to call even when metrics are disabled - no-ops silently
 func (m *Metrics) Gauge(ctx context.Context, name string, value int64, tags ...string) {
-	if m.meter == nil {
+	if m == nil || m.meter == nil {
 		return
 	}
 
@@ -78,12 +82,13 @@ func (m *Metrics) Gauge(ctx context.Context, name string, value int64, tags ...s
 // Returns a function that should be deferred to record the duration
 // name: metric name (e.g., "user.create.duration")
 // tags: key-value pairs for attributes
+// Safe to call even when metrics are disabled - no-ops silently
 //
 // Example usage:
 //
 //	defer m.Timer(ctx, "user.create.duration", "operation", "create_user")()
 func (m *Metrics) Timer(ctx context.Context, name string, tags ...string) func() {
-	if m.meter == nil {
+	if m == nil || m.meter == nil {
 		return func() {}
 	}
 
