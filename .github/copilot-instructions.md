@@ -39,3 +39,22 @@ internal/
 - Use gocqlx v3 or above for scylladb driver, and not gocql directly
 - Handler methods should call repository methods, not access database directly
 - Kafka consumers should call handler methods for business logic (avoid duplication)
+
+### ScyllaDB Best Practices
+- **Use gocqlx v3+** with `github.com/scylladb/gocqlx/v3` package
+- **Wrap gocql.Session**: Use `gocqlx.WrapSession(session, err)` to create gocqlx session
+- **Batch operations**: Use `session.Session.Batch(gocql.LoggedBatch)` (NOT deprecated `NewBatch`)
+  - Always set consistency: `batch.Cons = gocql.LocalQuorum` as default for writes
+  - Always set consistency: `batch.Cons = gocql.One` for reads
+- **Column types matter**: 
+  - Regular `bigint` columns: Cannot use `column = column + 1` syntax
+  - Must use read-modify-write pattern: SELECT value, calculate, UPDATE with new value
+  - Counter columns use different syntax (but does not work with tablets)
+- **LWT limitations**: ScyllaDB Cloud with tablets does NOT support Lightweight Transactions
+  - Do NOT use `IF NOT EXISTS` or `IF column > 0` in queries
+  - Use SELECT-first pattern instead: check existence, then INSERT/UPDATE
+- **Consistency levels**: 
+  - Writes: `gocql.LocalQuorum` for batches and updates
+  - Reads: `gocql.One` for lists, `gocql.LocalQuorum` for relationship checks
+- **Query building**: Use named parameters with `[]string{"param1", "param2"}` and `.BindStruct()`
+- **Execute methods**: Use `GetRelease()`, `SelectRelease()`, `ExecRelease()` for auto-release
