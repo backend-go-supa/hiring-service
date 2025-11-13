@@ -20,6 +20,7 @@
 - **Redis caching logic should be in the `internal/clients/redis.go` file**
 - Expose functions per use case with TTL in redis client. Eg: getPostCounters, setPostCounters.
 - Handlers in `internal/app` should call Redis client functions for caching.
+- Use short redis keys to save space. Eg: use "p:c:1123" instead of post:counter:1123.
 
 ### Kafka Access Pattern
 - **Kafka consumer logic should be in the `internal/clients/kafka.go` file**
