@@ -32,6 +32,7 @@ internal/
 ├── app/           # gRPC handlers and business logic
 ├── models/        # Data models
 ├── config/        # Configuration management
+├── converter/     # Proto message to model conversion functions
 └── telemetry/     # OpenTelemetry setup
 ```
 
