@@ -16,11 +16,19 @@
 - Repository pattern should not be used as a separate layer (`internal/repository`)
 - The database client in `clients` package provides the functions to interact with the database
 
+### Cache Access Pattern
+- **Redis caching logic should be in the `internal/clients/redis.go` file**
+- Expose functions per use case with TTL in redis client. Eg: getPostCounters, setPostCounters.
+- Handlers in `internal/app` should call Redis client functions for caching.
+
+### Kafka Access Pattern
+- **Kafka consumer logic should be in the `internal/clients/kafka.go` file**
+- Expose functions to start consumers for different topics in kafka client.
+
 ### Package Structure
 ```
 internal/
 ├── clients/       # Client initialization (ScyllaDB, Redis, Kafka)
-├── cache/         # Redis caching layer
 ├── app/           # gRPC handlers and business logic
 ├── models/        # Data models
 ├── config/        # Configuration management
@@ -34,8 +42,8 @@ internal/
 - Never hardcode timeouts, connection settings, or TTLs
 
 ### Code Conventions
-- Use Redis for caching with configurable TTL
-- Use Kafka for async message processing
+- Use Redis for caching with configurable TTL. Use latest go-redis lib.
+- Use Kafka for async message processing, Use latest go-kafka lib.
 - Use gocqlx v3 or above for scylladb driver, and not gocql directly
 - Handler methods should call repository methods, not access database directly
 - Kafka consumers should call handler methods for business logic (avoid duplication)
