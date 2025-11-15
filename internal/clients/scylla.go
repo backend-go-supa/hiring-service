@@ -75,8 +75,14 @@ func NewScyllaDBClient(cfg config.ScyllaDBConfig, logger *slog.Logger) (*ScyllaD
 
 	logger.Info("database schema initialized")
 
-	// Wrap with gocqlx
-	client.session = gocqlx.Session{Session: session}
+	// Wrap the session with gocqlx
+	gocqlxSession, err := gocqlx.WrapSession(session, err)
+	if err != nil {
+		session.Close()
+		return nil, fmt.Errorf("failed to wrap session with gocqlx: %w", err)
+	}
+
+	client.session = gocqlxSession
 
 	return client, nil
 }
