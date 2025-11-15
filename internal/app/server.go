@@ -27,25 +27,41 @@ type Server struct {
 
 // Clients holds all external service clients
 type Clients struct {
-	Example clients.ExampleClient
+	Example  clients.ExampleClient
+	Kafka    *clients.KafkaClient
+	ScyllaDB *clients.ScyllaDBClient
 	// Add more clients here as needed
 	// Payment PaymentClient
 	// Cache   CacheClient
 }
 
 // NewServer creates a new Server instance with all dependencies
-func NewServer(cfg *config.Config, logger *slog.Logger, tel *telemetry.Telemetry) *Server {
+func NewServer(cfg *config.Config, logger *slog.Logger, tel *telemetry.Telemetry) (*Server, error) {
 	// Initialize clients
 	exampleClient := clients.NewExampleClient("https://api.example.com", logger)
+
+	// Initialize ScyllaDB client
+	scyllaClient, err := clients.NewScyllaDBClient(cfg.ScyllaDB, logger)
+	if err != nil {
+		return nil, err
+	}
+
+	// Initialize Kafka consumer client with ScyllaDB dependency
+	kafkaClient, err := clients.NewKafkaClient(cfg.Kafka, logger, scyllaClient)
+	if err != nil {
+		return nil, err
+	}
 
 	return &Server{
 		Config:    cfg,
 		Logger:    logger,
 		Telemetry: tel,
 		Clients: &Clients{
-			Example: exampleClient,
+			Example:  exampleClient,
+			Kafka:    kafkaClient,
+			ScyllaDB: scyllaClient,
 		},
-	}
+	}, nil
 }
 
 // Close gracefully closes all clients and cleans up resources

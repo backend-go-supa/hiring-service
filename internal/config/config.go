@@ -5,6 +5,7 @@ package config
 import (
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/joho/godotenv"
@@ -15,6 +16,8 @@ type Config struct {
 	App       AppConfig
 	Log       LogConfig
 	Telemetry TelemetryConfig
+	ScyllaDB  ScyllaDBConfig
+	Kafka     KafkaConfig
 }
 
 // AppConfig holds application-level configuration
@@ -41,6 +44,47 @@ type TelemetryConfig struct {
 	Endpoint       string
 	BatchSize      int
 	ExportInterval time.Duration
+}
+
+// ScyllaDBConfig holds ScyllaDB connection configuration
+type ScyllaDBConfig struct {
+	Hosts             []string
+	Keyspace          string
+	Consistency       string
+	ReplicationFactor int
+	ConnectionTimeout time.Duration
+	RequestTimeout    time.Duration
+	NumRetries        int
+	ReconnectInterval time.Duration
+	Username          string
+	Password          string
+}
+
+// KafkaTopics holds all Kafka topic names
+type KafkaTopics struct {
+	UserLike    string
+	UserComment string
+	UserShare   string
+	UserView    string
+	UserSave    string
+	CommentLike string
+}
+
+// KafkaConfig holds Kafka consumer configuration
+type KafkaConfig struct {
+	Enabled           bool
+	Brokers           []string
+	GroupID           string
+	Topics            KafkaTopics
+	SessionTimeout    time.Duration
+	HeartbeatInterval time.Duration
+	RebalanceTimeout  time.Duration
+	RetentionTime     time.Duration
+	MaxProcessingTime time.Duration
+	CommitInterval    time.Duration
+	Username          string
+	Password          string
+	SASLEnabled       bool
 }
 
 // Load loads configuration from environment variables
@@ -83,6 +127,40 @@ func Load() (*Config, error) {
 			BatchSize:      getEnvAsInt("TELEMETRY_BATCH_SIZE", 512),
 			ExportInterval: getEnvAsDuration("TELEMETRY_EXPORT_INTERVAL", 5*time.Second),
 		},
+		ScyllaDB: ScyllaDBConfig{
+			Hosts:             getEnvAsSlice("SCYLLA_HOSTS", []string{"localhost:9042"}),
+			Keyspace:          getEnv("SCYLLA_KEYSPACE", "engagement"),
+			Consistency:       getEnv("SCYLLA_CONSISTENCY", "LOCAL_QUORUM"),
+			ReplicationFactor: getEnvAsInt("SCYLLA_REPLICATION_FACTOR", 3),
+			ConnectionTimeout: getEnvAsDuration("SCYLLA_CONNECTION_TIMEOUT", 10*time.Second),
+			RequestTimeout:    getEnvAsDuration("SCYLLA_REQUEST_TIMEOUT", 1*time.Second),
+			NumRetries:        getEnvAsInt("SCYLLA_NUM_RETRIES", 3),
+			ReconnectInterval: getEnvAsDuration("SCYLLA_RECONNECT_INTERVAL", 60*time.Second),
+			Username:          getEnv("SCYLLA_USERNAME", ""),
+			Password:          getEnv("SCYLLA_PASSWORD", ""),
+		},
+		Kafka: KafkaConfig{
+			Enabled:           getEnvAsBool("KAFKA_ENABLED", true),
+			Brokers:           getEnvAsSlice("KAFKA_BROKERS", []string{"localhost:9092"}),
+			GroupID:           getEnv("KAFKA_GROUP_ID", "engagement-service"),
+			SessionTimeout:    getEnvAsDuration("KAFKA_SESSION_TIMEOUT", 10*time.Second),
+			HeartbeatInterval: getEnvAsDuration("KAFKA_HEARTBEAT_INTERVAL", 3*time.Second),
+			RebalanceTimeout:  getEnvAsDuration("KAFKA_REBALANCE_TIMEOUT", 60*time.Second),
+			RetentionTime:     getEnvAsDuration("KAFKA_RETENTION_TIME", 24*time.Hour),
+			MaxProcessingTime: getEnvAsDuration("KAFKA_MAX_PROCESSING_TIME", 5*time.Minute),
+			CommitInterval:    getEnvAsDuration("KAFKA_COMMIT_INTERVAL", 1*time.Second),
+			Username:          getEnv("KAFKA_USERNAME", ""),
+			Password:          getEnv("KAFKA_PASSWORD", ""),
+			SASLEnabled:       getEnvAsBool("KAFKA_SASL_ENABLED", false),
+			Topics: KafkaTopics{
+				UserLike:    getEnv("KAFKA_TOPIC_USER_LIKE", "user_like"),
+				UserComment: getEnv("KAFKA_TOPIC_USER_COMMENT", "user_comment"),
+				UserShare:   getEnv("KAFKA_TOPIC_USER_SHARE", "user_share"),
+				UserView:    getEnv("KAFKA_TOPIC_USER_VIEW", "user_view"),
+				UserSave:    getEnv("KAFKA_TOPIC_USER_SAVE", "user_save"),
+				CommentLike: getEnv("KAFKA_TOPIC_COMMENT_LIKE", "comment_like"),
+			},
+		},
 	}
 
 	return cfg, nil
@@ -110,6 +188,14 @@ func getEnvAsBool(key string, defaultValue bool) bool {
 		return value
 	}
 	return defaultValue
+}
+
+func getEnvAsSlice(key string, defaultValue []string) []string {
+	valueStr := os.Getenv(key)
+	if valueStr == "" {
+		return defaultValue
+	}
+	return strings.Split(valueStr, ",")
 }
 
 func getEnvAsDuration(key string, defaultValue time.Duration) time.Duration {

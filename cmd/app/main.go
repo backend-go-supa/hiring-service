@@ -64,7 +64,10 @@ func run() error {
 	}()
 
 	// Initialize application server with all dependencies
-	appServer := app.NewServer(cfg, appLogger.Logger, tel)
+	appServer, err := app.NewServer(cfg, appLogger.Logger, tel)
+	if err != nil {
+		return fmt.Errorf("failed to initialize server: %w", err)
+	}
 	defer func() {
 		if err := appServer.Close(); err != nil {
 			appLogger.Error("failed to close server", "error", err)
@@ -79,6 +82,15 @@ func run() error {
 	// Add telemetry interceptor if traces are enabled
 	if cfg.Telemetry.TracesEnabled {
 		interceptors = append(interceptors, telemetry.UnaryServerInterceptor())
+	}
+
+	if cfg.Kafka.Enabled {
+		err = appServer.Clients.Kafka.Start(ctx)
+		if err != nil {
+			return fmt.Errorf("failed to start Kafka consumers: %w", err)
+		}
+	} else {
+		appLogger.Warn("Kafka consumers disabled - service will not process Kafka events")
 	}
 
 	grpcServer := grpc.NewServer(
