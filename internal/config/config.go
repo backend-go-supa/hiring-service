@@ -147,7 +147,7 @@ func Load() (*Config, error) {
 			HeartbeatInterval: getEnvAsDuration("KAFKA_HEARTBEAT_INTERVAL", 3*time.Second),
 			RebalanceTimeout:  getEnvAsDuration("KAFKA_REBALANCE_TIMEOUT", 60*time.Second),
 			RetentionTime:     getEnvAsDuration("KAFKA_RETENTION_TIME", 24*time.Hour),
-			MaxProcessingTime: getEnvAsDuration("KAFKA_MAX_PROCESSING_TIME", 5*time.Minute),
+			MaxProcessingTime: getEnvAsDuration("KAFKA_MAX_PROCESSING_TIME", 1*time.Minute),
 			CommitInterval:    getEnvAsDuration("KAFKA_COMMIT_INTERVAL", 1*time.Second),
 			Username:          getEnv("KAFKA_USERNAME", ""),
 			Password:          getEnv("KAFKA_PASSWORD", ""),
