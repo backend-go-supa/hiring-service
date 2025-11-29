@@ -14,13 +14,15 @@
 ### Database Access Pattern
 - **Database client should expose functions, NOT repositories**
 - Repository pattern should not be used as a separate layer (`internal/repository`)
-- The database client in `clients` package provides the functions to interact with the database
+- The database client in `clients` package provides the functions to interact with the database.
+- Kafka and handlers in `internal/app` should call database client functions directly for DB operations.
 
 ### Cache Access Pattern
 - **Redis caching logic should be in the `internal/clients/redis.go` file**
 - Expose functions per use case with TTL in redis client. Eg: getPostCounters, setPostCounters.
 - Handlers in `internal/app` should call Redis client functions for caching.
 - Use short redis keys to save space. Eg: use "p:c:1123" instead of post:counter:1123.
+- Do not make Redis to interact with any database unless specially mentioned in prompt.
 
 ### Kafka Access Pattern
 - **Kafka consumer logic should be in the `internal/clients/kafka.go` file**
@@ -49,6 +51,10 @@ internal/
 - Use gocqlx v3 or above for scylladb driver, and not gocql directly
 - Handler methods should call repository methods, not access database directly
 - Kafka consumers should call handler methods for business logic (avoid duplication)
+- Use status based error handling for gRPC methods
+- When config is edited, add entries to `.env.development` and `.env.production` files also
+- Do not create any new documentation files. Update existing README.md only.
+- Use converter package for proto<->model conversions.
 
 ### ScyllaDB Best Practices
 - **Use gocqlx v3+** with `github.com/scylladb/gocqlx/v3` package
