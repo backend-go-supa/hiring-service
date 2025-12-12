@@ -33,12 +33,14 @@ securityContext:
   readOnlyRootFilesystem: true
 
 service:
+  name: go-template
   type: ClusterIP
   port: 50051
   annotations: {}
 
 ingress:
   enabled: false
+  name: go-template-ingress
   className: ""
   annotations: {}
   hosts:
@@ -63,7 +65,8 @@ autoscaling:
   targetCPUUtilizationPercentage: 80
   targetMemoryUtilizationPercentage: 80
 
-nodeSelector: {}
+nodeSelector:
+  kubernetes.io/arch: arm64
 
 tolerations: []
 
@@ -92,8 +95,6 @@ telemetry:
 # Health check configuration
 livenessProbe:
   enabled: true
-  grpc:
-    port: 50051
   initialDelaySeconds: 10
   periodSeconds: 10
   timeoutSeconds: 5
@@ -102,8 +103,6 @@ livenessProbe:
 
 readinessProbe:
   enabled: true
-  grpc:
-    port: 50051
   initialDelaySeconds: 5
   periodSeconds: 5
   timeoutSeconds: 3

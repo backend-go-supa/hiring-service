@@ -29,7 +29,7 @@ log:
   format: json
 
 telemetry:
-  enabled: true
+  enabled: false
   otlpEndpoint: "otel-collector.observability.svc.cluster.local:4317"
 
 livenessProbe:
@@ -47,13 +47,13 @@ readinessProbe:
   failureThreshold: 2
 
 # Production environment variables
-env:
-  - name: APP_ENV
-    value: "production"
-  - name: LOG_LEVEL
-    value: "info"
-  - name: LOG_FORMAT
-    value: "json"
+# env:
+#   - name: APP_ENV
+#     value: "production"
+#   - name: LOG_LEVEL
+#     value: "info"
+#   - name: LOG_FORMAT
+#     value: "json"
 
 podDisruptionBudget:
   enabled: true
@@ -77,3 +77,9 @@ affinity:
                 values:
                   - go-template
           topologyKey: kubernetes.io/hostname
+
+ingress:
+  enabled: true
+  host: go-template.internal.gosupa.org
+
+namespace: prod
