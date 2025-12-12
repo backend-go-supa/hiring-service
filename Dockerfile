@@ -1,5 +1,5 @@
 # Build stage
-FROM golang:1.22-alpine AS builder
+FROM golang:1.25-alpine AS builder
 
 # Install build dependencies
 RUN apk add --no-cache git make
@@ -11,30 +11,42 @@ WORKDIR /app
 COPY go.mod go.sum ./
 
 # Download dependencies
+# Use GOPRIVATE for private repos and configure git to use token auth
+ARG GOPRIVATE=github.com/gosupa/*
+ARG GITHUB_TOKEN
+ENV GOPRIVATE=${GOPRIVATE}
+RUN git config --global url."https://${GITHUB_TOKEN}@github.com/".insteadOf "https://github.com/"
 RUN go mod download
 
 # Copy source code
 COPY . .
 
 # Build the application
-RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o main ./cmd/app
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -a -installsuffix cgo -ldflags="-s -w" -o /app/main ./cmd/app
 
 # Final stage
 FROM alpine:latest
 
+# create non-root user
+RUN adduser -D -u 1000 appuser
+
 # Install ca-certificates for HTTPS
 RUN apk --no-cache add ca-certificates
 
-WORKDIR /root/
+WORKDIR /app
 
 # Copy binary from builder
-COPY --from=builder /app/main .
+COPY --from=builder /app/main /app/main
+COPY .env.development .env.development
+COPY .env.production .env.production
 
-# Copy migrations (if you want to run migrations from the container)
-COPY --from=builder /app/internal/database/migrations ./migrations
+# ensure ownership and permissions
+RUN chown appuser:appuser /app/main && chmod 755 /app/main
+
+USER appuser
 
 # Expose port
-EXPOSE 8080
+EXPOSE 50051
 
 # Run the application
-CMD ["./main"]
+ENTRYPOINT ["/app/main"]
