@@ -13,11 +13,10 @@ import (
 
 // Config holds all application configuration
 type Config struct {
-	App       AppConfig
-	Log       LogConfig
-	Telemetry TelemetryConfig
-	ScyllaDB  ScyllaDBConfig
-	Kafka     KafkaConfig
+	App      AppConfig
+	Log      LogConfig
+	ScyllaDB ScyllaDBConfig
+	Kafka    KafkaConfig
 }
 
 // AppConfig holds application-level configuration
@@ -33,17 +32,6 @@ type AppConfig struct {
 type LogConfig struct {
 	Level  string
 	Format string
-}
-
-// TelemetryConfig holds OpenTelemetry configuration
-type TelemetryConfig struct {
-	TracesEnabled  bool
-	MetricsEnabled bool
-	ServiceName    string
-	ServiceVersion string
-	Endpoint       string
-	BatchSize      int
-	ExportInterval time.Duration
 }
 
 // ScyllaDBConfig holds ScyllaDB connection configuration
@@ -118,18 +106,9 @@ func Load() (*Config, error) {
 			Level:  getEnv("LOG_LEVEL", "info"),
 			Format: getEnv("LOG_FORMAT", "json"),
 		},
-		Telemetry: TelemetryConfig{
-			TracesEnabled:  getEnvAsBool("TELEMETRY_TRACES_ENABLED", false),
-			MetricsEnabled: getEnvAsBool("TELEMETRY_METRICS_ENABLED", true),
-			ServiceName:    getEnv("TELEMETRY_SERVICE_NAME", getEnv("APP_NAME", "go-template")),
-			ServiceVersion: getEnv("TELEMETRY_SERVICE_VERSION", "1.0.0"),
-			Endpoint:       getEnv("TELEMETRY_ENDPOINT", "localhost:4317"),
-			BatchSize:      getEnvAsInt("TELEMETRY_BATCH_SIZE", 512),
-			ExportInterval: getEnvAsDuration("TELEMETRY_EXPORT_INTERVAL", 5*time.Second),
-		},
 		ScyllaDB: ScyllaDBConfig{
 			Hosts:             getEnvAsSlice("SCYLLA_HOSTS", []string{"localhost:9042"}),
-			Keyspace:          getEnv("SCYLLA_KEYSPACE", "engagement"),
+			Keyspace:          getEnv("SCYLLA_KEYSPACE", "go_template"),
 			Consistency:       getEnv("SCYLLA_CONSISTENCY", "LOCAL_QUORUM"),
 			ReplicationFactor: getEnvAsInt("SCYLLA_REPLICATION_FACTOR", 3),
 			ConnectionTimeout: getEnvAsDuration("SCYLLA_CONNECTION_TIMEOUT", 10*time.Second),
@@ -140,9 +119,17 @@ func Load() (*Config, error) {
 			Password:          getEnv("SCYLLA_PASSWORD", ""),
 		},
 		Kafka: KafkaConfig{
-			Enabled:           getEnvAsBool("KAFKA_ENABLED", true),
-			Brokers:           getEnvAsSlice("KAFKA_BROKERS", []string{"localhost:9092"}),
-			GroupID:           getEnv("KAFKA_GROUP_ID", "engagement-service"),
+			Enabled: getEnvAsBool("KAFKA_ENABLED", true),
+			Brokers: getEnvAsSlice("KAFKA_BROKERS", []string{"localhost:9092"}),
+			GroupID: getEnv("KAFKA_GROUP_ID", "go-template"),
+			Topics: KafkaTopics{
+				UserLike:    getEnv("KAFKA_TOPIC_USER_LIKE", "user_like"),
+				UserComment: getEnv("KAFKA_TOPIC_USER_COMMENT", "user_comment"),
+				UserShare:   getEnv("KAFKA_TOPIC_USER_SHARE", "user_share"),
+				UserView:    getEnv("KAFKA_TOPIC_USER_VIEW", "user_view"),
+				UserSave:    getEnv("KAFKA_TOPIC_USER_SAVE", "user_save"),
+				CommentLike: getEnv("KAFKA_TOPIC_COMMENT_LIKE", "comment_like"),
+			},
 			SessionTimeout:    getEnvAsDuration("KAFKA_SESSION_TIMEOUT", 10*time.Second),
 			HeartbeatInterval: getEnvAsDuration("KAFKA_HEARTBEAT_INTERVAL", 3*time.Second),
 			RebalanceTimeout:  getEnvAsDuration("KAFKA_REBALANCE_TIMEOUT", 60*time.Second),
@@ -152,14 +139,6 @@ func Load() (*Config, error) {
 			Username:          getEnv("KAFKA_USERNAME", ""),
 			Password:          getEnv("KAFKA_PASSWORD", ""),
 			SASLEnabled:       getEnvAsBool("KAFKA_SASL_ENABLED", false),
-			Topics: KafkaTopics{
-				UserLike:    getEnv("KAFKA_TOPIC_USER_LIKE", "user_like"),
-				UserComment: getEnv("KAFKA_TOPIC_USER_COMMENT", "user_comment"),
-				UserShare:   getEnv("KAFKA_TOPIC_USER_SHARE", "user_share"),
-				UserView:    getEnv("KAFKA_TOPIC_USER_VIEW", "user_view"),
-				UserSave:    getEnv("KAFKA_TOPIC_USER_SAVE", "user_save"),
-				CommentLike: getEnv("KAFKA_TOPIC_COMMENT_LIKE", "comment_like"),
-			},
 		},
 	}
 

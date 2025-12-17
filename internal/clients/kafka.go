@@ -98,26 +98,19 @@ func (c *KafkaClient) Start(ctx context.Context) error {
 	consumerCtx, cancel := context.WithCancel(ctx)
 	c.cancel = cancel
 
+	dialer := &kafka.Dialer{
+		Timeout:   10 * time.Second,
+		DualStack: true,
+		TLS:       &tls.Config{},
+	}
 	// Configure SASL authentication if enabled
-	var dialer *kafka.Dialer
-	if c.config.SASLEnabled && c.config.Username != "" {
+	if c.config.Username != "" && c.config.Password != "" {
 		mechanism := plain.Mechanism{
 			Username: c.config.Username,
 			Password: c.config.Password,
 		}
-		dialer = &kafka.Dialer{
-			Timeout:       10 * time.Second,
-			DualStack:     true,
-			SASLMechanism: mechanism,
-			TLS:           &tls.Config{}, // Enable TLS for secure connections (e.g., Confluent Cloud)
-		}
+		dialer.SASLMechanism = mechanism
 		c.logger.Info("SASL authentication enabled for Kafka", "username", c.config.Username)
-	} else {
-		dialer = &kafka.Dialer{
-			Timeout:   10 * time.Second,
-			DualStack: true,
-			TLS:       &tls.Config{}, // Enable TLS even if SASL is not used
-		}
 	}
 
 	// Create a reader for each topic
@@ -128,12 +121,9 @@ func (c *KafkaClient) Start(ctx context.Context) error {
 			Topic:                 topic,
 			MinBytes:              1e3,  // 1KB
 			MaxBytes:              10e6, // 10MB
-			SessionTimeout:        c.config.SessionTimeout,
-			HeartbeatInterval:     c.config.HeartbeatInterval,
 			CommitInterval:        c.config.CommitInterval,
 			WatchPartitionChanges: true,
 			Dialer:                dialer,
-			StartOffset:           kafka.LastOffset,
 		}
 
 		reader := kafka.NewReader(readerConfig)

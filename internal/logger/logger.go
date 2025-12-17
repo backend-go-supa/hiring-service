@@ -32,8 +32,8 @@ func NewLogger(level, format string) *Logger {
 	}
 
 	opts := &slog.HandlerOptions{
-		Level:     logLevel,
-		AddSource: true,
+		Level: logLevel,
+		// AddSource: true,
 	}
 
 	// Create handler based on format

@@ -89,14 +89,21 @@ func NewScyllaDBClient(cfg config.ScyllaDBConfig, logger *slog.Logger) (*ScyllaD
 
 // initSchema creates keyspace and all tables
 func (c *ScyllaDBClient) initSchema(keyspace string, replicationFactor int) error {
-	// Create keyspace with NetworkTopologyStrategy (required for ScyllaDB Cloud)
+	// Query datacenter from system.local
+	var datacenter string
+	if err := c.session.Session.Query("SELECT data_center FROM system.local").Scan(&datacenter); err != nil {
+		return fmt.Errorf("failed to query datacenter: %w", err)
+	}
+	c.logger.Info("detected datacenter", "datacenter", datacenter)
+
+	// Create keyspace with NetworkTopologyStrategy using detected datacenter
 	createKeyspace := fmt.Sprintf(`
 		CREATE KEYSPACE IF NOT EXISTS %s
 		WITH replication = {
 			'class': 'NetworkTopologyStrategy',
-			'replication_factor': %d
+			'%s': %d
 		}
-	`, keyspace, replicationFactor)
+	`, keyspace, datacenter, replicationFactor)
 
 	if err := c.session.Session.Query(createKeyspace).Exec(); err != nil {
 		return fmt.Errorf("failed to create keyspace: %w", err)

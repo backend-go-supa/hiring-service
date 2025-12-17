@@ -46,9 +46,13 @@ tidy: ## Tidy go modules
 
 proto: ## Generate Go code from proto files
 	@echo "Generating Go code from proto files..."
+	@mkdir -p $(OUT_DIR)
 	@protoc --go_out=$(OUT_DIR) --go_opt=paths=source_relative \
 		--go-grpc_out=$(OUT_DIR) --go-grpc_opt=paths=source_relative \
+		--grpc-gateway_out=$(OUT_DIR) --grpc-gateway_opt=paths=source_relative \
+		--grpc-gateway_opt=generate_unbound_methods=true \
 		--proto_path=proto/go-template \
+		--proto_path=proto/third_party \
 		proto/go-template/*.proto
 	@echo "Proto generation complete!"
 
@@ -62,6 +66,7 @@ install-tools: ## Install development tools
 	@go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
 	@go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
 	@go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest
+	@go install github.com/grpc-ecosystem/grpc-gateway/v2/protoc-gen-grpc-gateway@latest
 
 docker-build: ## Build Docker image
 	@echo "Building Docker image..."

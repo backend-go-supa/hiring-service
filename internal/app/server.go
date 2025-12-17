@@ -3,15 +3,16 @@ package app
 import (
 	"context"
 	"log/slog"
+	"runtime/debug"
 	"time"
 
+	"github.com/gosupa/go-telemetry"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
 	"github.com/gosupa/go-template/internal/clients"
 	"github.com/gosupa/go-template/internal/config"
-	"github.com/gosupa/go-template/internal/telemetry"
 	"github.com/gosupa/go-template/proto/go-template/gen"
 )
 
@@ -27,19 +28,12 @@ type Server struct {
 
 // Clients holds all external service clients
 type Clients struct {
-	Example  clients.ExampleClient
 	Kafka    *clients.KafkaClient
 	ScyllaDB *clients.ScyllaDBClient
-	// Add more clients here as needed
-	// Payment PaymentClient
-	// Cache   CacheClient
 }
 
 // NewServer creates a new Server instance with all dependencies
 func NewServer(cfg *config.Config, logger *slog.Logger, tel *telemetry.Telemetry) (*Server, error) {
-	// Initialize clients
-	exampleClient := clients.NewExampleClient("https://api.example.com", logger)
-
 	// Initialize ScyllaDB client
 	scyllaClient, err := clients.NewScyllaDBClient(cfg.ScyllaDB, logger)
 	if err != nil {
@@ -57,7 +51,6 @@ func NewServer(cfg *config.Config, logger *slog.Logger, tel *telemetry.Telemetry
 		Logger:    logger,
 		Telemetry: tel,
 		Clients: &Clients{
-			Example:  exampleClient,
 			Kafka:    kafkaClient,
 			ScyllaDB: scyllaClient,
 		},
@@ -67,12 +60,6 @@ func NewServer(cfg *config.Config, logger *slog.Logger, tel *telemetry.Telemetry
 // Close gracefully closes all clients and cleans up resources
 func (s *Server) Close() error {
 	s.Logger.Info("closing server resources")
-
-	// Close all clients
-	if err := s.Clients.Example.Close(); err != nil {
-		s.Logger.Error("failed to close example client", "error", err)
-	}
-
 	return nil
 }
 
@@ -118,9 +105,11 @@ func (s *Server) RecoveryInterceptor() grpc.UnaryServerInterceptor {
 	) (resp interface{}, err error) {
 		defer func() {
 			if r := recover(); r != nil {
+				stacktrace := string(debug.Stack())
 				s.Logger.Error("panic recovered",
 					slog.String("method", info.FullMethod),
 					slog.Any("panic", r),
+					slog.String("stacktrace", stacktrace),
 				)
 				err = status.Errorf(codes.Internal, "internal server error")
 			}

@@ -10,13 +10,15 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/gosupa/go-telemetry"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/health"
+	"google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/reflection"
 
 	"github.com/gosupa/go-template/internal/app"
 	"github.com/gosupa/go-template/internal/config"
 	"github.com/gosupa/go-template/internal/logger"
-	"github.com/gosupa/go-template/internal/telemetry"
 	"github.com/gosupa/go-template/proto/go-template/gen"
 )
 
@@ -44,16 +46,7 @@ func run() error {
 	)
 
 	// Initialize telemetry (OpenTelemetry)
-	tel, err := telemetry.New(ctx, telemetry.Config{
-		ServiceName:    cfg.Telemetry.ServiceName,
-		ServiceVersion: cfg.Telemetry.ServiceVersion,
-		Environment:    cfg.App.Env,
-		TracesEnabled:  cfg.Telemetry.TracesEnabled,
-		MetricsEnabled: cfg.Telemetry.MetricsEnabled,
-		Endpoint:       cfg.Telemetry.Endpoint,
-		BatchSize:      cfg.Telemetry.BatchSize,
-		ExportInterval: cfg.Telemetry.ExportInterval,
-	}, appLogger.Logger)
+	tel, err := telemetry.InitTelemetry(ctx, appLogger.Logger)
 	if err != nil {
 		return fmt.Errorf("failed to initialize telemetry: %w", err)
 	}
@@ -79,11 +72,6 @@ func run() error {
 		appServer.RecoveryInterceptor(),
 	}
 
-	// Add telemetry interceptor if traces are enabled
-	if cfg.Telemetry.TracesEnabled {
-		interceptors = append(interceptors, telemetry.UnaryServerInterceptor())
-	}
-
 	if cfg.Kafka.Enabled {
 		err = appServer.Clients.Kafka.Start(ctx)
 		if err != nil {
@@ -95,10 +83,17 @@ func run() error {
 
 	grpcServer := grpc.NewServer(
 		grpc.ChainUnaryInterceptor(interceptors...),
+		tel.GRPCMiddleware(),
 	)
 
 	// Enable gRPC reflection for development tools
 	reflection.Register(grpcServer)
+
+	// Register health check service
+	healthServer := health.NewServer()
+	grpc_health_v1.RegisterHealthServer(grpcServer, healthServer)
+	healthServer.SetServingStatus("", grpc_health_v1.HealthCheckResponse_SERVING)
+	healthServer.SetServingStatus("go-template", grpc_health_v1.HealthCheckResponse_SERVING)
 
 	// Register services
 	gen.RegisterUserServiceServer(grpcServer, appServer)
