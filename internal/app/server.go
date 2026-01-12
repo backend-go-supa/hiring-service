@@ -85,7 +85,7 @@ func (s *Server) LoggingInterceptor() grpc.UnaryServerInterceptor {
 			code = status.Code(err)
 		}
 
-		s.Logger.Info("grpc request",
+		s.Logger.Debug("grpc request",
 			slog.String("method", info.FullMethod),
 			slog.Duration("duration", duration),
 			slog.String("code", code.String()),
