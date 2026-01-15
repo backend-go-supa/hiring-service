@@ -210,7 +210,6 @@ func (c *KafkaClient) consumeTopic(ctx context.Context, topic string, reader *ka
 				"offset", msg.Offset,
 				"error", err,
 			)
-			continue
 		}
 
 		// Commit the message
