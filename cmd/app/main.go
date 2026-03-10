@@ -16,10 +16,10 @@ import (
 	"google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/reflection"
 
-	"github.com/gosupa/go-template/internal/app"
-	"github.com/gosupa/go-template/internal/config"
-	"github.com/gosupa/go-template/internal/logger"
-	"github.com/gosupa/go-template/proto/go-template/gen"
+	"github.com/gosupa/hiring-service/internal/app"
+	"github.com/gosupa/hiring-service/internal/config"
+	"github.com/gosupa/hiring-service/internal/logger"
+	"github.com/gosupa/hiring-service/proto/hiring-service/gen"
 )
 
 func main() {
@@ -93,7 +93,7 @@ func run() error {
 	healthServer := health.NewServer()
 	grpc_health_v1.RegisterHealthServer(grpcServer, healthServer)
 	healthServer.SetServingStatus("", grpc_health_v1.HealthCheckResponse_SERVING)
-	healthServer.SetServingStatus("go-template", grpc_health_v1.HealthCheckResponse_SERVING)
+	healthServer.SetServingStatus("hiring-service", grpc_health_v1.HealthCheckResponse_SERVING)
 
 	// Register services
 	gen.RegisterUserServiceServer(grpcServer, appServer)
