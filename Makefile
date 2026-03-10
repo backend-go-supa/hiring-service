@@ -2,10 +2,10 @@
 
 # Variables
 APP_NAME=app
-DOCKER_IMAGE=go-template
+DOCKER_IMAGE=hiring-service
 MAIN_PATH=./cmd/app
-PROTO_DIR=proto/go-template
-OUT_DIR=proto/go-template/gen
+PROTO_DIR=proto/hiring-service
+OUT_DIR=proto/hiring-service/gen
 
 help: ## Display this help screen
 	@grep -h -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-30s\033[0m %s\n", $$1, $$2}'
@@ -51,9 +51,9 @@ proto: ## Generate Go code from proto files
 		--go-grpc_out=$(OUT_DIR) --go-grpc_opt=paths=source_relative \
 		--grpc-gateway_out=$(OUT_DIR) --grpc-gateway_opt=paths=source_relative \
 		--grpc-gateway_opt=generate_unbound_methods=true \
-		--proto_path=proto/go-template \
+		--proto_path=proto/hiring-service \
 		--proto_path=proto/third_party \
-		proto/go-template/*.proto
+		proto/hiring-service/*.proto
 	@echo "Proto generation complete!"
 
 proto-clean: ## Clean generated proto files

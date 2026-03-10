@@ -11,9 +11,9 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/gosupa/go-template/internal/clients"
-	"github.com/gosupa/go-template/internal/config"
-	"github.com/gosupa/go-template/proto/go-template/gen"
+	"github.com/gosupa/hiring-service/internal/clients"
+	"github.com/gosupa/hiring-service/internal/config"
+	"github.com/gosupa/hiring-service/proto/hiring-service/gen"
 )
 
 // Server holds all application dependencies

@@ -1,4 +1,4 @@
-module github.com/gosupa/go-template
+module github.com/gosupa/hiring-service
 
 go 1.25.0
 

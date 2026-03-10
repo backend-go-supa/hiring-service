@@ -108,7 +108,7 @@ func Load() (*Config, error) {
 		},
 		ScyllaDB: ScyllaDBConfig{
 			Hosts:             getEnvAsSlice("SCYLLA_HOSTS", []string{"localhost:9042"}),
-			Keyspace:          getEnv("SCYLLA_KEYSPACE", "go_template"),
+			Keyspace:          getEnv("SCYLLA_KEYSPACE", "hiring_service"),
 			Consistency:       getEnv("SCYLLA_CONSISTENCY", "LOCAL_QUORUM"),
 			ReplicationFactor: getEnvAsInt("SCYLLA_REPLICATION_FACTOR", 3),
 			ConnectionTimeout: getEnvAsDuration("SCYLLA_CONNECTION_TIMEOUT", 10*time.Second),
@@ -121,7 +121,7 @@ func Load() (*Config, error) {
 		Kafka: KafkaConfig{
 			Enabled: getEnvAsBool("KAFKA_ENABLED", true),
 			Brokers: getEnvAsSlice("KAFKA_BROKERS", []string{"localhost:9092"}),
-			GroupID: getEnv("KAFKA_GROUP_ID", "go-template"),
+			GroupID: getEnv("KAFKA_GROUP_ID", "hiring-service"),
 			Topics: KafkaTopics{
 				UserLike:    getEnv("KAFKA_TOPIC_USER_LIKE", "user_like"),
 				UserComment: getEnv("KAFKA_TOPIC_USER_COMMENT", "user_comment"),

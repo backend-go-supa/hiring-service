@@ -2,8 +2,8 @@
 
 A production-ready Go gRPC template with best practices, modern tooling, and Protocol Buffers. Perfect for starting new gRPC microservices quickly.
 
-[![CI](https://github.com/gosupa/go-template/actions/workflows/ci.yml/badge.svg)](https://github.com/gosupa/go-template/actions/workflows/ci.yml)
-[![Go Report Card](https://goreportcard.com/badge/github.com/gosupa/go-template)](https://goreportcard.com/report/github.com/gosupa/go-template)
+[![CI](https://github.com/gosupa/hiring-service/actions/workflows/ci.yml/badge.svg)](https://github.com/gosupa/hiring-service/actions/workflows/ci.yml)
+[![Go Report Card](https://goreportcard.com/badge/github.com/gosupa/hiring-service)](https://goreportcard.com/report/github.com/gosupa/hiring-service)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 ## ✨ Features
@@ -72,17 +72,17 @@ A production-ready Go gRPC template with best practices, modern tooling, and Pro
 1. **Clone or fork this repository:**
 
    ```bash
-   git clone https://github.com/gosupa/go-template.git my-project
+   git clone https://github.com/gosupa/hiring-service.git my-project
    cd my-project
    ```
 
 2. **Update the module name:**
 
    ```bash
-   # Replace github.com/gosupa/go-template with your module name
+   # Replace github.com/gosupa/hiring-service with your module name
    go mod edit -module github.com/yourusername/your-project
-   find . -type f -name "*.go" -exec sed -i '' 's|github.com/gosupa/go-template|github.com/yourusername/your-project|g' {} +
-   find . -type f -name "*.proto" -exec sed -i '' 's|github.com/gosupa/go-template|github.com/yourusername/your-project|g' {} +
+   find . -type f -name "*.go" -exec sed -i '' 's|github.com/gosupa/hiring-service|github.com/yourusername/your-project|g' {} +
+   find . -type f -name "*.proto" -exec sed -i '' 's|github.com/gosupa/hiring-service|github.com/yourusername/your-project|g' {} +
    ```
 
 3. **Install dependencies and tools:**
@@ -195,7 +195,7 @@ grpcurl -plaintext -d '{"id": 1}' localhost:50051 go_template.v1.UserService/Get
 
 ## 📚 API Documentation
 
-The API is defined using Protocol Buffers in the `proto/go-template/` directory.
+The API is defined using Protocol Buffers in the `proto/hiring-service/` directory.
 
 ### Services
 

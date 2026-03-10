@@ -9,7 +9,7 @@ import (
 	"github.com/scylladb/gocqlx/v3"
 	"github.com/scylladb/gocqlx/v3/qb"
 
-	"github.com/gosupa/go-template/internal/config"
+	"github.com/gosupa/hiring-service/internal/config"
 )
 
 // ScyllaDBClient handles ScyllaDB operations

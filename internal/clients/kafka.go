@@ -13,8 +13,8 @@ import (
 	"github.com/segmentio/kafka-go"
 	"github.com/segmentio/kafka-go/sasl/plain"
 
-	"github.com/gosupa/go-template/internal/config"
-	"github.com/gosupa/go-template/internal/helper"
+	"github.com/gosupa/hiring-service/internal/config"
+	"github.com/gosupa/hiring-service/internal/helper"
 	// Import your protobuf event definitions
 	// events "github.com/gosupa/schema-registry/proto/kafka/your_domain/gen"
 )
@@ -81,8 +81,8 @@ func NewKafkaClient(cfg config.KafkaConfig, logger *slog.Logger, scyllaDB *Scyll
 // registerHandlers registers message handlers for each topic
 func (c *KafkaClient) registerHandlers() {
 	// Register your topic handlers here
-	c.handlers["your_topic_1"] = c.HandleTopic1
-	c.handlers["your_topic_2"] = c.HandleTopic2
+	c.handlers[c.config.Topics.UserLike] = c.HandleTopic1
+	c.handlers[c.config.Topics.UserComment] = c.HandleTopic2
 	// Add more topics as needed
 
 	c.logger.Info("registered all Kafka handlers",
